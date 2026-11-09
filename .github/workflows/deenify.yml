@@ -28,7 +28,9 @@ jobs:
       - name: Split long Hadith without changing source text
         run: python scripts/split_long_hadith.py
 
-      - name: Generate male neural narration MP3 files
+      - name: Generate approved ElevenLabs narration MP3 files
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
         run: python scripts/generate_audio.py
 
       - name: Save DEENIFY content files
