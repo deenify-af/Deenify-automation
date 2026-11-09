@@ -1,6 +1,6 @@
 import openpyxl
 
-FILE = "Sahih-al-Bukhari-Hadiths.xlsx"
+FILE = "data/Sahih-al-Bukhari-Hadiths.xlsx"
 
 workbook = openpyxl.load_workbook(FILE, read_only=True)
 
