@@ -1,4 +1,3 @@
-
 name: DEENIFY Hadith Automation
 
 on:
@@ -20,5 +19,18 @@ jobs:
       - name: Install libraries
         run: pip install -r requirements.txt
 
-      - name: Read Hadith database
+      - name: Prepare monthly Hadith queue
         run: python scripts/prepare.py
+
+      - name: Generate review-ready narration scripts
+        run: python scripts/generate_scripts.py
+
+      - name: Save DEENIFY content files
+        uses: actions/upload-artifact@v4
+        with:
+          name: deenify-content-${{ github.run_number }}
+          path: |
+            output/hadith_queue_*.json
+            output/deenify_scripts_*.json
+          if-no-files-found: error
+          retention-days: 30
