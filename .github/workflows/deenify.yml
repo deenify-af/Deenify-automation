@@ -3,7 +3,6 @@ name: DEENIFY Monthly Content Pipeline
 on:
   workflow_dispatch:
   schedule:
-    # Run on the first day of every month at 06:00 UTC.
     - cron: "0 6 1 * *"
 
 permissions:
@@ -12,7 +11,7 @@ permissions:
 jobs:
   prepare-hadith:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 120
 
     steps:
       - name: Get repository files
@@ -24,7 +23,12 @@ jobs:
           python-version: "3.11"
           cache: "pip"
 
-      - name: Install libraries
+      - name: Install FFmpeg and fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+
+      - name: Install Python libraries
         run: pip install -r requirements.txt
 
       - name: Prepare monthly Hadith queue
@@ -36,20 +40,25 @@ jobs:
       - name: Split long Hadith without changing source text
         run: python scripts/split_long_hadith.py
 
-      - name: Save DEENIFY content files
+      - name: Render vertical silent video drafts
+        run: python scripts/render_videos.py
+
+      - name: Save DEENIFY content and video drafts
         uses: actions/upload-artifact@v4
         with:
-          name: deenify-content-${{ github.run_number }}
+          name: deenify-production-drafts-${{ github.run_number }}
           path: |
             output/hadith_queue_*.json
             output/deenify_scripts_*.json
             output/deenify_segments_*.json
+            output/videos/*.mp4
+            output/video_manifest.json
           if-no-files-found: error
           retention-days: 30
 
       - name: Report safe pipeline status
         run: |
-          echo "Content preparation completed."
+          echo "Content preparation and silent video rendering completed."
           echo "No paid TTS API was called."
-          echo "No video was rendered or published."
-          echo "Hadith wording remains pending human review."
+          echo "No audio was generated and nothing was published."
+          echo "All drafts require human review."
