@@ -28,6 +28,9 @@ jobs:
       - name: Split long Hadith without changing source text
         run: python scripts/split_long_hadith.py
 
+      - name: Generate male neural narration MP3 files
+        run: python scripts/generate_audio.py
+
       - name: Save DEENIFY content files
         uses: actions/upload-artifact@v4
         with:
@@ -36,5 +39,15 @@ jobs:
             output/hadith_queue_*.json
             output/deenify_scripts_*.json
             output/deenify_segments_*.json
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Save DEENIFY narration audio
+        uses: actions/upload-artifact@v4
+        with:
+          name: deenify-audio-${{ github.run_number }}
+          path: |
+            output/audio/*.mp3
+            output/audio_manifest.json
           if-no-files-found: error
           retention-days: 30
