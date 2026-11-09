@@ -34,7 +34,7 @@ def split_exact_text(text, max_words=MAX_WORDS):
 
             sentence_ends = [
                 i + 1
-                for i in range(preferred_start, hard_end + 1)
+                for i in range(preferred_start, hard_end)
                 if SENTENCE_END.search(matches[i].group())
             ]
             end_word = sentence_ends[-1] if sentence_ends else hard_end
