@@ -1,0 +1,35 @@
+name: DEENIFY Voice Samples
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  voice-samples:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install request library
+        run: pip install requests
+
+      - name: Generate three Roger voice samples only
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+        run: python scripts/generate_voice_samples.py
+
+      - name: Upload voice samples
+        uses: actions/upload-artifact@v4
+        with:
+          name: deenify-roger-voice-samples
+          path: voice-samples/
+          if-no-files-found: error
+          retention-days: 14
