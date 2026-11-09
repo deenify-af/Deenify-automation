@@ -1,24 +1,30 @@
-"""Generate DEENIFY MP3 narration for every approved-plan segment.
+"""Generate DEENIFY narration MP3s with the user-approved ElevenLabs voice.
 
-Uses the free edge-tts client with a US male neural voice. No API key is
-required. Audio is a production draft: listen to and approve it before release.
+The source voiceover text must be reviewed Hinglish before production.
+Audio is marked for human review; nothing is automatically published.
 """
 import asyncio
 import json
+import os
 import re
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-import edge_tts
+import requests
 
 OUTPUT_DIR = Path("output")
 AUDIO_DIR = OUTPUT_DIR / "audio"
 SEGMENT_FILE = OUTPUT_DIR / f"deenify_segments_{datetime.now(timezone.utc):%Y_%m}.json"
 
-VOICE = "en-US-GuyNeural"
-RATE = "-8%"
-PITCH = "-3Hz"
-MAX_CONCURRENT = 4
+ELEVENLABS_API_KEY = os.environ.get("ELEVENLABS_API_KEY")
+VOICE_ID = "pO3ZuaXj0mFWxTrn1tPt"
+MODEL_ID = "eleven_multilingual_v2"
+STABILITY = 0.50
+SIMILARITY_BOOST = 0.75
+STYLE = 0.35
+SPEAKER_BOOST = True
+MAX_CONCURRENT = 3
 RETRIES = 3
 
 
@@ -29,56 +35,71 @@ def safe_filename(value):
     return cleaned + ".mp3"
 
 
-async def synthesize_one(segment, semaphore):
+def synthesize_one(segment):
     text = str(segment.get("voiceover_text") or "").strip()
     if not text:
         raise ValueError(f"{segment.get('segment_id')} has no voiceover_text.")
 
-    filename = safe_filename(segment.get("segment_id"))
-    destination = AUDIO_DIR / filename
+    destination = AUDIO_DIR / safe_filename(segment.get("segment_id"))
+    url = f"https://api.elevenlabs.io/v1/text-to-speech/{VOICE_ID}"
+    headers = {
+        "xi-api-key": ELEVENLABS_API_KEY,
+        "Content-Type": "application/json",
+        "Accept": "audio/mpeg",
+    }
+    payload = {
+        "text": text,
+        "model_id": MODEL_ID,
+        "voice_settings": {
+            "stability": STABILITY,
+            "similarity_boost": SIMILARITY_BOOST,
+            "style": STYLE,
+            "use_speaker_boost": SPEAKER_BOOST,
+        },
+    }
 
-    async with semaphore:
-        last_error = None
-        for attempt in range(1, RETRIES + 1):
-            try:
-                communicate = edge_tts.Communicate(
-                    text=text,
-                    voice=VOICE,
-                    rate=RATE,
-                    pitch=PITCH,
+    last_error = None
+    for attempt in range(1, RETRIES + 1):
+        try:
+            response = requests.post(url, headers=headers, json=payload, timeout=180)
+            if response.status_code >= 400:
+                raise RuntimeError(
+                    f"ElevenLabs API error {response.status_code}: {response.text[:500]}"
                 )
-                await communicate.save(str(destination))
-                if not destination.exists() or destination.stat().st_size < 1024:
-                    raise RuntimeError("TTS returned an empty or unusually small MP3.")
-                return {
-                    "segment_id": segment["segment_id"],
-                    "hadith_number": segment.get("hadith_number"),
-                    "part_number": segment.get("part_number"),
-                    "total_parts": segment.get("total_parts"),
-                    "audio_file": str(destination),
-                    "voice": VOICE,
-                    "rate": RATE,
-                    "pitch": PITCH,
-                    "status": "needs_human_review",
-                }
-            except Exception as exc:
-                last_error = exc
-                if destination.exists():
-                    destination.unlink()
-                if attempt < RETRIES:
-                    await asyncio.sleep(attempt * 2)
-        raise RuntimeError(
-            f"TTS failed for {segment.get('segment_id')}: {last_error}"
-        ) from last_error
+            if len(response.content) < 1024:
+                raise RuntimeError("ElevenLabs returned an empty or unusually small MP3.")
+            destination.write_bytes(response.content)
+            return {
+                "segment_id": segment["segment_id"],
+                "hadith_number": segment.get("hadith_number"),
+                "part_number": segment.get("part_number"),
+                "total_parts": segment.get("total_parts"),
+                "audio_file": str(destination),
+                "provider": "ElevenLabs",
+                "voice_id": VOICE_ID,
+                "model_id": MODEL_ID,
+                "voice_settings": payload["voice_settings"],
+                "status": "needs_human_review",
+            }
+        except Exception as exc:
+            last_error = exc
+            if destination.exists():
+                destination.unlink()
+            if attempt < RETRIES:
+                time.sleep(attempt * 3)
+    raise RuntimeError(
+        f"ElevenLabs failed for {segment.get('segment_id')}: {last_error}"
+    ) from last_error
 
 
 async def main_async():
+    if not ELEVENLABS_API_KEY:
+        raise RuntimeError("Missing ELEVENLABS_API_KEY environment secret.")
     if not SEGMENT_FILE.exists():
         raise FileNotFoundError(f"Segment plan not found: {SEGMENT_FILE}")
 
     with SEGMENT_FILE.open("r", encoding="utf-8") as handle:
         segments = json.load(handle)
-
     if not isinstance(segments, list) or not segments:
         raise ValueError("Expected a non-empty list of DEENIFY segments.")
 
@@ -88,32 +109,37 @@ async def main_async():
 
     AUDIO_DIR.mkdir(parents=True, exist_ok=True)
     semaphore = asyncio.Semaphore(MAX_CONCURRENT)
-    results = await asyncio.gather(
-        *(synthesize_one(item, semaphore) for item in segments)
-    )
 
+    async def bounded(item):
+        async with semaphore:
+            return await asyncio.to_thread(synthesize_one, item)
+
+    results = await asyncio.gather(*(bounded(item) for item in segments))
     manifest = {
         "project": "DEENIFY",
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
-        "voice": VOICE,
-        "rate": RATE,
-        "pitch": PITCH,
+        "provider": "ElevenLabs",
+        "voice_id": VOICE_ID,
+        "model_id": MODEL_ID,
+        "voice_settings": {
+            "stability": STABILITY,
+            "similarity_boost": SIMILARITY_BOOST,
+            "style": STYLE,
+            "use_speaker_boost": SPEAKER_BOOST,
+        },
         "segments_requested": len(segments),
         "audio_files_created": len(results),
         "status": "needs_human_review",
-        "note": "Listen to every narration and verify Hadith pronunciation before publication.",
+        "note": "Verify Hinglish delivery, Arabic makharij and Hadith wording before publication.",
         "files": results,
     }
-    manifest_path = OUTPUT_DIR / "audio_manifest.json"
-    with manifest_path.open("w", encoding="utf-8") as handle:
+    with (OUTPUT_DIR / "audio_manifest.json").open("w", encoding="utf-8") as handle:
         json.dump(manifest, handle, ensure_ascii=False, indent=2)
 
-    print("DEENIFY narration audio generated!")
+    print("DEENIFY ElevenLabs narration generated.")
     print("Segments requested:", len(segments))
     print("MP3 files created:", len(results))
-    print("Voice:", VOICE)
-    print("Audio folder:", AUDIO_DIR)
-    print("Manifest:", manifest_path)
+    print("Voice ID:", VOICE_ID)
     print("Status: needs_human_review (nothing published)")
 
 
