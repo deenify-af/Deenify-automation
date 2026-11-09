@@ -1,8 +1,7 @@
 """Create review-ready narration scripts from the monthly DEENIFY Hadith queue.
 
-This stage does not invent Hadith wording or references. It carries the English
-translation and source fields forward from the reviewed source spreadsheet.
-Every generated script remains pending human review.
+Hadith wording and references are carried over from the source spreadsheet.
+Generated scripts remain pending human review and are never auto-published.
 """
 import json
 from datetime import datetime, timezone
@@ -12,10 +11,10 @@ OUTPUT_DIR = Path("output")
 
 
 def clean(value):
-    """Convert spreadsheet values to safe, readable strings."""
+    """Normalize spreadsheet text without changing its wording."""
     if value is None:
         return ""
-    return str(value).strip()
+    return " ".join(str(value).split())
 
 
 def build_script(item, index):
@@ -39,18 +38,22 @@ def build_script(item, index):
         reference_parts.append(f"Hadith {hadith_number}")
     reference = " | ".join(reference_parts)
 
-    opening = "A timeless reminder from the Prophet Muhammad, peace and blessings be upon him."
-    attribution = f"{narrator} reported: " if narrator else "The narration states: "
+    opening = (
+        "A timeless reminder from the Prophet Muhammad, "
+        "peace and blessings be upon him."
+    )
+    # Source spreadsheets often already include "Narrated ...:" in this field.
+    # Do not append a second "reported:" attribution.
+    attribution = f"{narrator} " if narrator else "The narration states: "
     narration = (
-        f"{opening} "
-        f"In {reference}, {attribution}\u201c{english}\u201d "
-        "This is a reminder to reflect on the guidance in this narration "
-        "and put it into practice with sincerity. "
-        "Follow DEENIFY for more Hadith reminders."
+        f"{opening} In {reference}, {attribution}"
+        f"“{english}” "
+        "Reflect on the guidance in this narration and put it into practice "
+        "with sincerity. Follow DEENIFY for more Hadith reminders."
     )
 
     topic_label = topic if topic else "A timeless reminder"
-    title = f"{topic_label} | Sahih al-Bukhari #Shorts"
+    title = f"{topic_label} | Sahih al-Bukhari #{hadith_number} #Shorts"
     description = (
         f"{reference}.\n"
         "English wording is carried over from the DEENIFY source database.\n"
@@ -115,7 +118,6 @@ def main():
         raise ValueError("Hadith queue must be a non-empty JSON list.")
 
     scripts = [build_script(item, i) for i, item in enumerate(queue, start=1)]
-
     output_path = OUTPUT_DIR / f"deenify_scripts_{now:%Y_%m}.json"
     with output_path.open("w", encoding="utf-8") as handle:
         json.dump(scripts, handle, ensure_ascii=False, indent=2)
