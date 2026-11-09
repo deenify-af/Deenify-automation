@@ -51,16 +51,13 @@ def wrap_by_pixels(draw, text, font, max_width):
 
 def make_card(segment, destination):
     image = Image.new("RGB", (WIDTH, HEIGHT))
-    pixels = image.load()
+    draw = ImageDraw.Draw(image)
     top = (11, 61, 59)
     bottom = (28, 28, 28)
     for y in range(HEIGHT):
         t = y / (HEIGHT - 1)
         color = tuple(int(top[i] * (1 - t) + bottom[i] * t) for i in range(3))
-        for x in range(WIDTH):
-            pixels[x, y] = color
-
-    draw = ImageDraw.Draw(image)
+        draw.line((0, y, WIDTH, y), fill=color)
     gold = (212, 175, 55)
     ivory = (248, 235, 214)
     # Restrained geometric framing, not a depiction of sacred figures.
