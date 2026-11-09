@@ -1,0 +1,165 @@
+"""Render silent DEENIFY vertical video drafts from reviewed segment JSON.
+
+This stage deliberately creates silent visual drafts: it does not synthesize speech,
+alter Hadith wording, or publish to YouTube. Add approved narration only after a
+commercially suitable voice backend has been selected.
+"""
+import json
+import subprocess
+import textwrap
+from datetime import datetime, timezone
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFont
+
+OUTPUT_DIR = Path("output")
+VIDEO_DIR = OUTPUT_DIR / "videos"
+WIDTH, HEIGHT = 1080, 1920
+FPS = 30
+MIN_DURATION = 12
+MAX_DURATION = 60
+
+
+def load_font(size, bold=False):
+    candidates = [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold
+        else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf" if bold
+        else "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf",
+    ]
+    for path in candidates:
+        if Path(path).exists():
+            return ImageFont.truetype(path, size=size)
+    return ImageFont.load_default()
+
+
+def wrap_by_pixels(draw, text, font, max_width):
+    words = str(text).split()
+    lines, current = [], ""
+    for word in words:
+        candidate = f"{current} {word}".strip()
+        if draw.textbbox((0, 0), candidate, font=font)[2] <= max_width:
+            current = candidate
+        else:
+            if current:
+                lines.append(current)
+            current = word
+    if current:
+        lines.append(current)
+    return lines
+
+
+def make_card(segment, destination):
+    image = Image.new("RGB", (WIDTH, HEIGHT))
+    pixels = image.load()
+    top = (11, 61, 59)
+    bottom = (28, 28, 28)
+    for y in range(HEIGHT):
+        t = y / (HEIGHT - 1)
+        color = tuple(int(top[i] * (1 - t) + bottom[i] * t) for i in range(3))
+        for x in range(WIDTH):
+            pixels[x, y] = color
+
+    draw = ImageDraw.Draw(image)
+    gold = (212, 175, 55)
+    ivory = (248, 235, 214)
+    # Restrained geometric framing, not a depiction of sacred figures.
+    draw.rounded_rectangle((55, 70, WIDTH - 55, HEIGHT - 70), radius=36,
+                           outline=gold, width=4)
+    draw.line((130, 250, WIDTH - 130, 250), fill=gold, width=3)
+    draw.text((WIDTH // 2, 180), "DEENIFY", font=load_font(64, True),
+              fill=gold, anchor="mm")
+    draw.text((WIDTH // 2, 315), "A TIMELESS HADITH REMINDER",
+              font=load_font(27, True), fill=ivory, anchor="mm")
+
+    quote = str(segment.get("hadith_text") or "").strip()
+    if not quote:
+        raise ValueError(f"Missing Hadith text in {segment.get('segment_id')}")
+    font_size = 49
+    max_text_height = 1030
+    while font_size >= 34:
+        font = load_font(font_size)
+        lines = wrap_by_pixels(draw, quote, font, 820)
+        line_height = int(font_size * 1.55)
+        if len(lines) * line_height <= max_text_height:
+            break
+        font_size -= 2
+
+    total_height = len(lines) * line_height
+    y = (HEIGHT - total_height) // 2
+    for line in lines:
+        draw.text((WIDTH // 2, y), line, font=font, fill=ivory, anchor="ma")
+        y += line_height
+
+    ref = f"Sahih al-Bukhari | Hadith {segment.get('hadith_number', '')}"
+    draw.line((130, 1510, WIDTH - 130, 1510), fill=gold, width=3)
+    draw.text((WIDTH // 2, 1580), ref, font=load_font(30, True),
+              fill=gold, anchor="mm")
+    draw.text((WIDTH // 2, 1670), "Every Hadith. A Timeless Reminder.",
+              font=load_font(27), fill=ivory, anchor="mm")
+    draw.text((WIDTH // 2, 1760), "FOLLOW FOR MORE REMINDERS",
+              font=load_font(25, True), fill=ivory, anchor="mm")
+    image.save(destination, quality=95)
+
+
+def safe_id(value):
+    import re
+    return re.sub(r"[^A-Za-z0-9._-]+", "-", str(value)).strip("-")
+
+
+def main():
+    now = datetime.now(timezone.utc)
+    segment_file = OUTPUT_DIR / f"deenify_segments_{now:%Y_%m}.json"
+    if not segment_file.exists():
+        raise FileNotFoundError(f"Missing segment file: {segment_file}")
+    segments = json.loads(segment_file.read_text(encoding="utf-8"))
+    if not isinstance(segments, list) or not segments:
+        raise ValueError("No segments found to render.")
+
+    VIDEO_DIR.mkdir(parents=True, exist_ok=True)
+    rendered = []
+    for index, segment in enumerate(segments, start=1):
+        segment_id = safe_id(segment.get("segment_id"))
+        if not segment_id:
+            raise ValueError("Segment has no usable segment_id.")
+        image_path = VIDEO_DIR / f"{segment_id}.png"
+        video_path = VIDEO_DIR / f"{segment_id}.mp4"
+        duration = max(MIN_DURATION, min(MAX_DURATION,
+                         int(segment.get("estimated_duration_seconds") or MIN_DURATION)))
+        make_card(segment, image_path)
+        vf = (
+            f"zoompan=z='min(zoom+0.0005,1.04)':d={duration * FPS}:"
+            f"s={WIDTH}x{HEIGHT}:fps={FPS},format=yuv420p"
+        )
+        subprocess.run([
+            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+            "-loop", "1", "-i", str(image_path), "-t", str(duration),
+            "-vf", vf, "-an", "-c:v", "libx264", "-preset", "ultrafast",
+            "-crf", "25", "-movflags", "+faststart", str(video_path)
+        ], check=True)
+        rendered.append({
+            "segment_id": segment_id,
+            "video_file": str(video_path),
+            "duration_seconds": duration,
+            "audio": "not_added",
+            "status": "silent_visual_draft_needs_review"
+        })
+        print(f"Rendered {index}/{len(segments)}: {video_path.name}")
+
+    manifest = {
+        "project": "DEENIFY",
+        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "videos_requested": len(segments),
+        "videos_rendered": len(rendered),
+        "status": "silent_visual_drafts_needs_human_review",
+        "note": "No TTS, audio, or YouTube publishing is performed by this stage.",
+        "files": rendered,
+    }
+    (OUTPUT_DIR / "video_manifest.json").write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    print(f"Completed {len(rendered)} silent video drafts.")
+
+
+if __name__ == "__main__":
+    main()
