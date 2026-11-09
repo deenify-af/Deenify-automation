@@ -25,6 +25,9 @@ jobs:
       - name: Generate review-ready narration scripts
         run: python scripts/generate_scripts.py
 
+      - name: Split long Hadith without changing source text
+        run: python scripts/split_long_hadith.py
+
       - name: Save DEENIFY content files
         uses: actions/upload-artifact@v4
         with:
@@ -32,5 +35,6 @@ jobs:
           path: |
             output/hadith_queue_*.json
             output/deenify_scripts_*.json
+            output/deenify_segments_*.json
           if-no-files-found: error
           retention-days: 30
