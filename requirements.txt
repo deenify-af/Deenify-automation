@@ -2,3 +2,4 @@ openpyxl
 edge-tts
 requests
 Pillow
+piper-tts
