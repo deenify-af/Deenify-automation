@@ -29,8 +29,9 @@ jobs:
           python-version: "3.11"
           cache: "pip"
 
-      - name: Check preinstalled FFmpeg and fonts
+      - name: Install FFmpeg only (use runner package index)
         run: |
+          sudo apt-get install -y ffmpeg
           ffmpeg -version | head -n 1
           test -f /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
 
