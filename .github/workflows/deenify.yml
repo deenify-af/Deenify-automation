@@ -1,85 +1,70 @@
-name: DEENIFY Monthly Content Pipeline
+name: DEENIFY Daily Shorts
 
 on:
   workflow_dispatch:
-    inputs:
-      sample_only:
-        description: "Render only one sample video (recommended)"
-        required: true
-        type: boolean
-        default: true
   schedule:
-    - cron: "0 6 1 * *"
+    # 07:30 India time (02:00 UTC), every day
+    - cron: "0 2 * * *"
 
 permissions:
   contents: read
 
-jobs:
-  prepare-hadith:
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
+concurrency:
+  group: deenify-daily-production
+  cancel-in-progress: false
 
+jobs:
+  produce-and-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
     steps:
-      - name: Get repository files
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-          cache: "pip"
+          cache: pip
 
-      - name: Install FFmpeg only (use runner package index)
+      - name: Install FFmpeg
         run: |
+          sudo apt-get update
           sudo apt-get install -y ffmpeg
           ffmpeg -version | head -n 1
-          test -f /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
 
-      - name: Install Python libraries
+      - name: Install Python dependencies
         run: pip install -r requirements.txt
 
-      - name: Prepare monthly Hadith queue
-        run: python scripts/prepare.py
-
-      - name: Generate review-ready narration scripts
-        run: python scripts/generate_scripts.py
-
-      - name: Split long Hadith without changing source text
-        run: python scripts/split_long_hadith.py
-
-      - name: Install free local Hindi male TTS (Piper Rohan)
+      - name: Download free Piper Hindi voice
         run: |
-          pip install piper-tts
           mkdir -p models/piper
           curl -fL --retry 3 -o models/piper/hi_IN-rohan-medium.onnx https://huggingface.co/rhasspy/piper-voices/resolve/main/hi/hi_IN/rohan/medium/hi_IN-rohan-medium.onnx
           curl -fL --retry 3 -o models/piper/hi_IN-rohan-medium.onnx.json https://huggingface.co/rhasspy/piper-voices/resolve/main/hi/hi_IN/rohan/medium/hi_IN-rohan-medium.onnx.json
 
-      - name: Render vertical silent video drafts
-        env:
-          SAMPLE_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.sample_only || 'true' }}
+      - name: Select today's three Hadiths
+        run: python scripts/prepare.py
+
+      - name: Translate to Hindi and Roman Hinglish
+        run: python scripts/generate_scripts.py
+
+      - name: Render three vertical videos
         run: python scripts/render_videos.py
 
-      - name: Generate Hindi narration and assemble sample Short
+      - name: Generate Hindi narration and assemble Shorts
         run: python scripts/generate_piper_audio.py
 
-      - name: Save DEENIFY content and video drafts
+      - name: Upload to the DEENIFY YouTube channel
+        env:
+          DEENIFY_YOUTUBE_TOKEN_JSON: ${{ secrets.DEENIFY_YOUTUBE_TOKEN_JSON }}
+        run: python scripts/upload_youtube.py
+
+      - name: Save production record
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: deenify-production-drafts-${{ github.run_number }}
+          name: deenify-daily-run-${{ github.run_number }}
           path: |
-            output/hadith_queue_*.json
-            output/deenify_scripts_*.json
-            output/deenify_segments_*.json
-            output/videos/*.mp4
-            output/video_manifest.json
-            output/audio/*.wav
-            output/final_videos/*.mp4
-          if-no-files-found: error
+            output/**
+          if-no-files-found: warn
           retention-days: 30
-
-      - name: Report safe pipeline status
-        run: |
-          echo "Content preparation and silent video rendering completed."
-          echo "Narration generated locally with the open-source Piper Hindi male voice."
-          echo "Sample video and narration are assembled automatically; nothing is published."
-          echo "Only Hadiths with reviewed Hindi narration and Roman Hinglish display text can be rendered."
