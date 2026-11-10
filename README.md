@@ -34,17 +34,14 @@ All Hadith references must be verified before publication.
 **DEENIFY — Every Hadith. A Timeless Reminder.**
 
 
-## Rehaan narration (manual voice step)
+## Automatic Hindi narration
 
-The workflow prepares the approved Devanagari sample at
-`output/voiceover/rehan_hadith_1.txt` and includes it in the downloadable
-GitHub Actions artifact. Open that text in Microsoft Clipchamp, select the
-Hindi (India) Rehaan voice, generate the narration, and export the audio.
+The GitHub Actions workflow uses the open-source Piper Hindi male voice
+`hi_IN-rohan-medium` to synthesize the approved Devanagari narration and
+FFmpeg to assemble the narrated vertical video. No Clipchamp, ElevenLabs,
+paid TTS API, or API key is used.
 
-The voice-generation step is intentionally manual: Clipchamp voice generation
-is not currently wired to a supported free batch API. Do not use ElevenLabs or
-any paid TTS API for this workflow. The Roman Hinglish on-screen sample remains
-the approved wording in `data/roman_hinglish_sample.json`.
-
-Only the first Hadith sample is prepared for Rehaan at this stage. Additional
-Hadith translations must be reviewed and approved before narration at scale.
+The first run is deliberately sample-only. The current repository contains
+approved Roman Hinglish on-screen wording and Devanagari narration for Hadith 1
+only. The other Hadiths still need reviewed translations and narration text;
+the workflow must not invent religious wording or publish unreviewed content.
