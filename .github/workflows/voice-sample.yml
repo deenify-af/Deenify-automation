@@ -1,4 +1,4 @@
-name: DEENIFY Voice Sample - Satvik Hindi Male
+name: DEENIFY Voice Sample - Indic Parler Hindi Male
 
 on:
   workflow_dispatch:
@@ -9,7 +9,7 @@ permissions:
 jobs:
   generate-one-voice-sample:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - name: Checkout DEENIFY
         uses: actions/checkout@v4
@@ -19,33 +19,75 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install system audio dependency
+      - name: Install audio dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends espeak-ng libsndfile1
+          sudo apt-get install -y --no-install-recommends ffmpeg libsndfile1
 
-      - name: Install Mithi v1 Flash dependencies
+      - name: Install Indic Parler-TTS
         run: |
-          python -m pip install --upgrade pip huggingface_hub
+          python -m pip install --upgrade pip
           python -m pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install git+https://github.com/huggingface/parler-tts.git
+          python -m pip install transformers accelerate sentencepiece soundfile
 
-      - name: Download Mithi v1 Flash model
-        run: |
-          hf download Oomni/mithi-v1-flash --local-dir /tmp/mithi-v1-flash
-          cd /tmp/mithi-v1-flash
-          python -m pip install -r requirements.txt
-          python -m spacy download en_core_web_sm
-
-      - name: Generate one Hindi male narration sample
+      - name: Generate one expressive Hindi male sample
+        env:
+          HF_HUB_ENABLE_HF_TRANSFER: "0"
         run: |
           mkdir -p output/voice
-          cd /tmp/mithi-v1-flash
-          python inference.py --device cpu --threads 4 --lang hi --voice satvik --text "$(cat "$GITHUB_WORKSPACE/data/voice_sample_devanagari.txt")" --out "$GITHUB_WORKSPACE/output/voice/deenify-hadith-1-satvik.wav"
+          cat > /tmp/generate_voice.py <<'PY'
+          import torch
+          import soundfile as sf
+          from parler_tts import ParlerTTSForConditionalGeneration
+          from transformers import AutoTokenizer
+
+          model_id = "ai4bharat/indic-parler-tts"
+          device = "cpu"
+          torch.set_num_threads(4)
+
+          model = ParlerTTSForConditionalGeneration.from_pretrained(
+              model_id, torch_dtype=torch.float32
+          ).to(device)
+          tokenizer = AutoTokenizer.from_pretrained(model_id)
+          description_tokenizer = AutoTokenizer.from_pretrained(
+              model.config.text_encoder._name_or_path
+          )
+
+          with open("data/voice_sample_devanagari.txt", encoding="utf-8") as f:
+              prompt = f.read().strip()
+
+          description = (
+              "Rohit is an Indian male speaker with a deep, warm, mature and resonant voice. "
+              "He speaks Hindi with natural North Indian Urdu-influenced pronunciation, "
+              "clear articulation of Islamic words, a calm devotional storytelling delivery, "
+              "gentle emotion, measured slow pace, and meaningful pauses between paragraphs. "
+              "The recording is very clear, close-miked, and has no background music or noise."
+          )
+
+          input_ids = tokenizer(prompt, return_tensors="pt").input_ids.to(device)
+          desc_ids = description_tokenizer(description, return_tensors="pt").input_ids.to(device)
+
+          with torch.inference_mode():
+              generation = model.generate(
+                  input_ids=input_ids,
+                  description_input_ids=desc_ids,
+                  do_sample=True,
+                  temperature=1.0,
+                  guidance_scale=2.0,
+                  max_new_tokens=1400,
+              )
+
+          audio = generation.cpu().numpy().squeeze()
+          sf.write("output/voice/deenify-hadith-1-indic-parler-rohit.wav",
+                   audio, model.config.sampling_rate)
+          PY
+          python /tmp/generate_voice.py
 
       - name: Upload one voice sample
         uses: actions/upload-artifact@v4
         with:
-          name: deenify-one-voice-sample-satvik
-          path: output/voice/deenify-hadith-1-satvik.wav
+          name: deenify-one-voice-sample-indic-parler-rohit
+          path: output/voice/deenify-hadith-1-indic-parler-rohit.wav
           if-no-files-found: error
           retention-days: 14
