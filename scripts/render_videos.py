@@ -86,6 +86,8 @@ def make_card(segment, destination):
     # Use a readable Roman transliteration when the runner lacks an Arabic
     # fallback font, avoiding tofu boxes for the honorific glyph.
     quote = quote.replace("ﷺ", "Sallallahu Alaihi Wasallam")
+    quote = quote.replace("\\ufdfa", "Sallallahu Alaihi Wasallam")
+    quote = quote.replace("﷽", "Bismillahir Rahmanir Raheem")
     if not quote:
         raise ValueError(
             f"No approved Roman Hinglish text for {segment.get('content_id')}. "
