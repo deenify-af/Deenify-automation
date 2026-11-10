@@ -1,4 +1,4 @@
-name: DEENIFY Voice Sample
+name: DEENIFY Voice Sample - Satvik Hindi Male
 
 on:
   workflow_dispatch:
@@ -19,30 +19,33 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install audio system dependencies
+      - name: Install system audio dependency
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends espeak-ng libsndfile1
 
-      - name: Install offline Hindi TTS engine
+      - name: Install Mithi v1 Flash dependencies
         run: |
-          git clone --depth 1 https://github.com/upalsardar95/TTS_indian_accent.git /tmp/indian-tts
-          cd /tmp/indian-tts
-          python -m pip install torch==2.4.1 torchaudio==2.4.1 --index-url https://download.pytorch.org/whl/cpu
-          python -m pip install -r requirements-cpu.txt
-          python -m pip install -e .
-          printf '\n  deenify-male:\n    description: Calm, warm Indian male storyteller.\n    kokoro_voice: hm_omega\n    speed: 0.95\n    line_pause: 0.45\n    stanza_pause: 0.9\n' >> config/voices.yaml
+          python -m pip install --upgrade pip huggingface_hub
+          python -m pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+
+      - name: Download Mithi v1 Flash model
+        run: |
+          hf download Oomni/mithi-v1-flash --local-dir /tmp/mithi-v1-flash
+          cd /tmp/mithi-v1-flash
+          python -m pip install -r requirements.txt
+          python -m spacy download en_core_web_sm
 
       - name: Generate one Hindi male narration sample
         run: |
           mkdir -p output/voice
-          cd /tmp/indian-tts
-          indian-tts file "$GITHUB_WORKSPACE/data/voice_sample_devanagari.txt" --voice deenify-male --backend kokoro --out "$GITHUB_WORKSPACE/output/voice/deenify-hadith-1-male-test.wav"
+          cd /tmp/mithi-v1-flash
+          python inference.py --device cpu --threads 4 --lang hi --voice satvik --text "$(cat "$GITHUB_WORKSPACE/data/voice_sample_devanagari.txt")" --out "$GITHUB_WORKSPACE/output/voice/deenify-hadith-1-satvik.wav"
 
       - name: Upload one voice sample
         uses: actions/upload-artifact@v4
         with:
-          name: deenify-one-voice-sample
-          path: output/voice/deenify-hadith-1-male-test.wav
+          name: deenify-one-voice-sample-satvik
+          path: output/voice/deenify-hadith-1-satvik.wav
           if-no-files-found: error
           retention-days: 14
