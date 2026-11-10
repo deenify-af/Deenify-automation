@@ -69,24 +69,13 @@ def make_card(segment, destination):
     draw.text((WIDTH // 2, 315), "A TIMELESS HADITH REMINDER",
               font=load_font(27, True), fill=ivory, anchor="mm")
 
-    quote = str(segment.get("hadith_text") or "").strip()
-    if not quote:
-        raise ValueError(f"Missing Hadith text in {segment.get('segment_id')}")
-    font_size = 49
-    max_text_height = 1030
-    while font_size >= 34:
-        font = load_font(font_size)
-        lines = wrap_by_pixels(draw, quote, font, 820)
-        line_height = int(font_size * 1.55)
-        if len(lines) * line_height <= max_text_height:
-            break
-        font_size -= 2
-
-    total_height = len(lines) * line_height
-    y = (HEIGHT - total_height) // 2
-    for line in lines:
-        draw.text((WIDTH // 2, y), line, font=font, fill=ivory, anchor="ma")
-        y += line_height
+    # Hadith wording is narration-only; never print the English source text.
+    draw.text((WIDTH // 2, 760), "A REMINDER FROM", font=load_font(36, True),
+              fill=ivory, anchor="mm")
+    draw.text((WIDTH // 2, 835), "SAHIH AL-BUKHARI", font=load_font(52, True),
+              fill=gold, anchor="mm")
+    draw.text((WIDTH // 2, 930), "Listen • Reflect • Practice",
+              font=load_font(32), fill=ivory, anchor="mm")
 
     ref = f"Sahih al-Bukhari | Hadith {segment.get('hadith_number', '')}"
     draw.line((130, 1510, WIDTH - 130, 1510), fill=gold, width=3)
@@ -139,6 +128,8 @@ def main():
             "video_file": str(video_path),
             "duration_seconds": duration,
             "audio": "not_added",
+            "on_screen_hadith_text": "disabled",
+            "narration_language_target": "Roman Hinglish",
             "status": "silent_visual_draft_needs_review"
         })
         print(f"Rendered {index}/{len(segments)}: {video_path.name}")
@@ -149,7 +140,7 @@ def main():
         "videos_requested": len(segments),
         "videos_rendered": len(rendered),
         "status": "silent_visual_drafts_needs_human_review",
-        "note": "No TTS, audio, or YouTube publishing is performed by this stage.",
+        "note": "Hadith text is narration-only and is not printed on screen. No TTS, audio, or YouTube publishing is performed by this stage.",
         "files": rendered,
     }
     (OUTPUT_DIR / "video_manifest.json").write_text(
