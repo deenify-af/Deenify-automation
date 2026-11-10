@@ -1,4 +1,9 @@
 openpyxl
-edge-tts
-requests
 Pillow
+piper-tts
+transformers==4.46.3
+sentencepiece
+torch
+indic-transliteration
+google-api-python-client
+google-auth
