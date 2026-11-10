@@ -1,4 +1,4 @@
-""""Create Hindi narration and natural Roman Hinglish for the selected Hadith."""
+"""Create Hindi narration and natural Roman Hinglish for the selected Hadith."""
 import json
 from datetime import datetime
 from pathlib import Path
