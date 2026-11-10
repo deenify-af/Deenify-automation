@@ -5,6 +5,7 @@ alter Hadith wording, or publish to YouTube. Add approved narration only after a
 commercially suitable voice backend has been selected.
 """
 import json
+import os
 import subprocess
 import textwrap
 from datetime import datetime, timezone
@@ -102,9 +103,13 @@ def main():
     if not isinstance(segments, list) or not segments:
         raise ValueError("No segments found to render.")
 
+    sample_only = os.environ.get("SAMPLE_ONLY", "true").strip().lower() not in ("0", "false", "no")
+    selected_segments = segments[:1] if sample_only else segments
     VIDEO_DIR.mkdir(parents=True, exist_ok=True)
     rendered = []
-    for index, segment in enumerate(segments, start=1):
+    print("Sample mode: rendering only the first segment." if sample_only
+          else f"Full mode: rendering {len(selected_segments)} segments.")
+    for index, segment in enumerate(selected_segments, start=1):
         segment_id = safe_id(segment.get("segment_id"))
         if not segment_id:
             raise ValueError("Segment has no usable segment_id.")
@@ -137,7 +142,9 @@ def main():
     manifest = {
         "project": "DEENIFY",
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
-        "videos_requested": len(segments),
+        "sample_only": sample_only,
+        "segments_available": len(segments),
+        "videos_requested": len(selected_segments),
         "videos_rendered": len(rendered),
         "status": "silent_visual_drafts_needs_human_review",
         "note": "Hadith text is narration-only and is not printed on screen. No TTS, audio, or YouTube publishing is performed by this stage.",
