@@ -1,0 +1,57 @@
+name: DEENIFY Voice Sample
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  generate-one-voice-sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout DEENIFY
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install audio system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends espeak-ng libsndfile1
+
+      - name: Get free offline Hinglish TTS engine
+        run: |
+          git clone --depth 1 https://github.com/upalsardar95/TTS_indian_accent.git /tmp/indian-tts
+          cd /tmp/indian-tts
+          pip install torch==2.4.1 torchaudio==2.4.1 --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements-cpu.txt
+          pip install -e .
+          cat >> config/voices.yaml <<'YAML'
+
+            deenify-male:
+              description: Calm, warm, mature Indian male Islamic storyteller. Clear, sincere, measured delivery.
+              kokoro_voice: hm_omega
+              speed: 0.95
+              line_pause: 0.45
+              stanza_pause: 0.9
+          YAML
+
+      - name: Generate one Hindi male narration sample
+        run: |
+          mkdir -p output/voice
+          cd /tmp/indian-tts
+          indian-tts file "$GITHUB_WORKSPACE/data/voice_sample_devanagari.txt" --voice deenify-male --backend kokoro --out "$GITHUB_WORKSPACE/output/voice/deenify-hadith-1-satvik-test.wav"
+
+      - name: Upload one voice sample
+        uses: actions/upload-artifact@v4
+        with:
+          name: deenify-one-voice-sample
+          path: output/voice/deenify-hadith-1-satvik-test.wav
+          if-no-files-found: error
+          retention-days: 14
