@@ -61,6 +61,18 @@ def make_card(segment, destination):
         draw.line((0, y, WIDTH, y), fill=color)
     gold = (212, 175, 55)
     ivory = (248, 235, 214)
+    # Subtle Islamic-inspired geometric ornament, purely abstract.
+    pattern = (19, 76, 72)
+    for cx, cy in [(150, 470), (930, 470), (150, 1370), (930, 1370)]:
+        for radius in (48, 78, 108):
+            draw.regular_polygon((cx, cy, radius), n_sides=8,
+                                 rotation=22.5, outline=pattern, width=3)
+        draw.ellipse((cx - 13, cy - 13, cx + 13, cy + 13),
+                     outline=(35, 91, 84), width=2)
+    for x in range(170, WIDTH - 150, 90):
+        draw.line((x, 390, x + 35, 425), fill=(15, 68, 65), width=2)
+        draw.line((x, 425, x + 35, 390), fill=(15, 68, 65), width=2)
+
     # Restrained geometric framing, not a depiction of sacred figures.
     draw.rounded_rectangle((55, 70, WIDTH - 55, HEIGHT - 70), radius=36,
                            outline=gold, width=4)
@@ -71,6 +83,9 @@ def make_card(segment, destination):
               font=load_font(27, True), fill=ivory, anchor="mm")
 
     quote = str(segment.get("roman_hinglish_text") or "").strip()
+    # Use a readable Roman transliteration when the runner lacks an Arabic
+    # fallback font, avoiding tofu boxes for the honorific glyph.
+    quote = quote.replace("ﷺ", "Sallallahu Alaihi Wasallam")
     if not quote:
         raise ValueError(
             f"No approved Roman Hinglish text for {segment.get('content_id')}. "
