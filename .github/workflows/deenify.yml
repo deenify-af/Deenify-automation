@@ -47,16 +47,20 @@ jobs:
       - name: Split long Hadith without changing source text
         run: python scripts/split_long_hadith.py
 
-      - name: Prepare approved Rehaan voiceover sample
+      - name: Install free local Hindi male TTS (Piper Rohan)
         run: |
-          mkdir -p output/voiceover
-          cp data/voice_sample_devanagari.txt output/voiceover/rehan_hadith_1.txt
-          echo "Prepared one approved Devanagari narration sample for manual Clipchamp Rehaan recording."
+          pip install piper-tts
+          mkdir -p models/piper
+          curl -fL --retry 3 -o models/piper/hi_IN-rohan-medium.onnx https://huggingface.co/rhasspy/piper-voices/resolve/main/hi/hi_IN/rohan/medium/hi_IN-rohan-medium.onnx
+          curl -fL --retry 3 -o models/piper/hi_IN-rohan-medium.onnx.json https://huggingface.co/rhasspy/piper-voices/resolve/main/hi/hi_IN/rohan/medium/hi_IN-rohan-medium.onnx.json
 
       - name: Render vertical silent video drafts
         env:
           SAMPLE_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.sample_only || 'true' }}
         run: python scripts/render_videos.py
+
+      - name: Generate Hindi narration and assemble sample Short
+        run: python scripts/generate_piper_audio.py
 
       - name: Save DEENIFY content and video drafts
         uses: actions/upload-artifact@v4
@@ -68,13 +72,14 @@ jobs:
             output/deenify_segments_*.json
             output/videos/*.mp4
             output/video_manifest.json
-            output/voiceover/rehan_hadith_1.txt
+            output/audio/*.wav
+            output/final_videos/*.mp4
           if-no-files-found: error
           retention-days: 30
 
       - name: Report safe pipeline status
         run: |
           echo "Content preparation and silent video rendering completed."
-          echo "No paid TTS API was called."
-          echo "No audio was generated and nothing was published."
-          echo "All drafts require human review."
+          echo "Narration generated locally with the open-source Piper Hindi male voice."
+          echo "Sample video and narration are assembled automatically; nothing is published."
+          echo "Only Hadiths with reviewed Hindi narration and Roman Hinglish display text can be rendered."
