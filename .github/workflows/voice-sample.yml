@@ -9,7 +9,7 @@ permissions:
 jobs:
   generate-one-voice-sample:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Checkout DEENIFY
         uses: actions/checkout@v4
@@ -18,29 +18,20 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-          cache: "pip"
 
       - name: Install audio system dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends espeak-ng libsndfile1
 
-      - name: Get free offline Hinglish TTS engine
+      - name: Install offline Hindi TTS engine
         run: |
           git clone --depth 1 https://github.com/upalsardar95/TTS_indian_accent.git /tmp/indian-tts
           cd /tmp/indian-tts
-          pip install torch==2.4.1 torchaudio==2.4.1 --index-url https://download.pytorch.org/whl/cpu
-          pip install -r requirements-cpu.txt
-          pip install -e .
-          cat >> config/voices.yaml <<'YAML'
-
-  deenify-male:
-    description: Calm, warm, mature Indian male storyteller. Clear, sincere, measured delivery.
-    kokoro_voice: hm_omega
-    speed: 0.95
-    line_pause: 0.45
-    stanza_pause: 0.9
-          YAML
+          python -m pip install torch==2.4.1 torchaudio==2.4.1 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements-cpu.txt
+          python -m pip install -e .
+          printf '\n  deenify-male:\n    description: Calm, warm Indian male storyteller.\n    kokoro_voice: hm_omega\n    speed: 0.95\n    line_pause: 0.45\n    stanza_pause: 0.9\n' >> config/voices.yaml
 
       - name: Generate one Hindi male narration sample
         run: |
@@ -52,6 +43,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: deenify-one-voice-sample
-          path: output/voice/deenify-hadith-1-satvik-test.wav
+          path: output/voice/deenify-hadith-1-male-test.wav
           if-no-files-found: error
           retention-days: 14
