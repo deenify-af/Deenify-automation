@@ -2,6 +2,12 @@ name: DEENIFY Monthly Content Pipeline
 
 on:
   workflow_dispatch:
+    inputs:
+      sample_only:
+        description: "Render only one sample video (recommended)"
+        required: true
+        type: boolean
+        default: true
   schedule:
     - cron: "0 6 1 * *"
 
@@ -41,6 +47,8 @@ jobs:
         run: python scripts/split_long_hadith.py
 
       - name: Render vertical silent video drafts
+        env:
+          SAMPLE_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.sample_only || 'true' }}
         run: python scripts/render_videos.py
 
       - name: Save DEENIFY content and video drafts
