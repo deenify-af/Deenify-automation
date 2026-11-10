@@ -70,13 +70,34 @@ def make_card(segment, destination):
     draw.text((WIDTH // 2, 315), "A TIMELESS HADITH REMINDER",
               font=load_font(27, True), fill=ivory, anchor="mm")
 
-    # Hadith wording is narration-only; never print the English source text.
-    draw.text((WIDTH // 2, 760), "A REMINDER FROM", font=load_font(36, True),
-              fill=ivory, anchor="mm")
-    draw.text((WIDTH // 2, 835), "SAHIH AL-BUKHARI", font=load_font(52, True),
-              fill=gold, anchor="mm")
-    draw.text((WIDTH // 2, 930), "Listen • Reflect • Practice",
-              font=load_font(32), fill=ivory, anchor="mm")
+    quote = str(segment.get("roman_hinglish_text") or "").strip()
+    if not quote:
+        raise ValueError(
+            f"No approved Roman Hinglish text for {segment.get('content_id')}. "
+            "Add a reviewed translation before rendering this Hadith."
+        )
+    font_size = 43
+    max_text_height = 900
+    while font_size >= 28:
+        quote_font = load_font(font_size)
+        lines = []
+        for paragraph in quote.splitlines():
+            if paragraph.strip():
+                lines.extend(wrap_by_pixels(draw, paragraph, quote_font, 820))
+            else:
+                lines.append("")
+        line_height = int(font_size * 1.55)
+        if len(lines) * line_height <= max_text_height:
+            break
+        font_size -= 2
+
+    total_height = len(lines) * line_height
+    y = 875 - total_height // 2
+    for line in lines:
+        if line:
+            draw.text((WIDTH // 2, y), line, font=quote_font,
+                      fill=ivory, anchor="ma")
+        y += line_height
 
     ref = f"Sahih al-Bukhari | Hadith {segment.get('hadith_number', '')}"
     draw.line((130, 1510, WIDTH - 130, 1510), fill=gold, width=3)
@@ -103,6 +124,11 @@ def main():
     if not isinstance(segments, list) or not segments:
         raise ValueError("No segments found to render.")
 
+    translation_path = Path("data/roman_hinglish_sample.json")
+    if not translation_path.exists():
+        raise FileNotFoundError("Missing reviewed Roman Hinglish sample translations.")
+    translations = json.loads(translation_path.read_text(encoding="utf-8"))
+
     sample_only = os.environ.get("SAMPLE_ONLY", "true").strip().lower() not in ("0", "false", "no")
     selected_segments = segments[:1] if sample_only else segments
     VIDEO_DIR.mkdir(parents=True, exist_ok=True)
@@ -113,6 +139,12 @@ def main():
         segment_id = safe_id(segment.get("segment_id"))
         if not segment_id:
             raise ValueError("Segment has no usable segment_id.")
+        translation = translations.get(str(segment.get("content_id")))
+        if not translation or translation.get("review_status") != "user_approved_sample_wording":
+            raise ValueError(
+                f"No approved Roman Hinglish translation for {segment.get('content_id')}."
+            )
+        segment["roman_hinglish_text"] = translation.get("text", "")
         image_path = VIDEO_DIR / f"{segment_id}.png"
         video_path = VIDEO_DIR / f"{segment_id}.mp4"
         duration = max(MIN_DURATION, min(MAX_DURATION,
@@ -133,7 +165,7 @@ def main():
             "video_file": str(video_path),
             "duration_seconds": duration,
             "audio": "not_added",
-            "on_screen_hadith_text": "disabled",
+            "on_screen_hadith_text": "Roman Hinglish",
             "narration_language_target": "Roman Hinglish",
             "status": "silent_visual_draft_needs_review"
         })
@@ -147,7 +179,7 @@ def main():
         "videos_requested": len(selected_segments),
         "videos_rendered": len(rendered),
         "status": "silent_visual_drafts_needs_human_review",
-        "note": "Hadith text is narration-only and is not printed on screen. No TTS, audio, or YouTube publishing is performed by this stage.",
+        "note": "Approved Roman Hinglish Hadith text is displayed on screen. No TTS, audio, or YouTube publishing is performed by this stage.",
         "files": rendered,
     }
     (OUTPUT_DIR / "video_manifest.json").write_text(
