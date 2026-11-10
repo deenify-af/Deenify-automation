@@ -34,19 +34,19 @@ jobs:
           pip install -e .
           cat >> config/voices.yaml <<'YAML'
 
-            deenify-male:
-              description: Calm, warm, mature Indian male Islamic storyteller. Clear, sincere, measured delivery.
-              kokoro_voice: hm_omega
-              speed: 0.95
-              line_pause: 0.45
-              stanza_pause: 0.9
+  deenify-male:
+    description: Calm, warm, mature Indian male storyteller. Clear, sincere, measured delivery.
+    kokoro_voice: hm_omega
+    speed: 0.95
+    line_pause: 0.45
+    stanza_pause: 0.9
           YAML
 
       - name: Generate one Hindi male narration sample
         run: |
           mkdir -p output/voice
           cd /tmp/indian-tts
-          indian-tts file "$GITHUB_WORKSPACE/data/voice_sample_devanagari.txt" --voice deenify-male --backend kokoro --out "$GITHUB_WORKSPACE/output/voice/deenify-hadith-1-satvik-test.wav"
+          indian-tts file "$GITHUB_WORKSPACE/data/voice_sample_devanagari.txt" --voice deenify-male --backend kokoro --out "$GITHUB_WORKSPACE/output/voice/deenify-hadith-1-male-test.wav"
 
       - name: Upload one voice sample
         uses: actions/upload-artifact@v4
