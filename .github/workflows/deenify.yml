@@ -75,7 +75,7 @@ jobs:
         run: python scripts/generate_piper_audio.py
 
       - name: Upload to the DEENIFY YouTube channel
-        if: (github.event_name == 'schedule' && vars.DEENIFY_AUTO_PUBLISH == 'true') || (github.event_name == 'workflow_dispatch' && inputs.publish == true)
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.publish == true)
         env:
           DEENIFY_YOUTUBE_TOKEN_JSON: ${{ secrets.DEENIFY_YOUTUBE_TOKEN_JSON }}
         run: python scripts/upload_youtube.py

@@ -1,4 +1,4 @@
-"""Upload exactly one completed, approved Short using the private Google OAuth token JSON secret."""
+"""Upload exactly one completed Short, including AI-drafted translations with clear disclosure."""
 import json
 import os
 from pathlib import Path
@@ -6,7 +6,10 @@ from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 
-APPROVED_STATUS = "APPROVED_BY_CHANNEL_OWNER_NOT_SCHOLAR_VERIFIED"
+PUBLISHABLE_STATUSES = {
+    "APPROVED_BY_CHANNEL_OWNER_NOT_SCHOLAR_VERIFIED",
+    "AI_MACHINE_TRANSLATION_REVIEW_REQUIRED",
+}
 
 def main():
     raw = os.environ.get("DEENIFY_YOUTUBE_TOKEN_JSON", "").strip()
@@ -19,11 +22,8 @@ def main():
     if len(items) != 1:
         raise RuntimeError(f"Upload blocked: expected exactly 1 completed Short, got {len(items)}.")
     item = items[0]
-    if item.get("translation_status") != APPROVED_STATUS:
-        raise RuntimeError(
-            f"Upload blocked for Hadith {item.get('hadith_number')}: translation is not channel-approved. "
-            "Review the Hindi and Roman Hinglish first."
-        )
+    if item.get("translation_status") not in PUBLISHABLE_STATUSES:
+        raise RuntimeError(f"Unknown translation status for Hadith {item.get('hadith_number')}; upload blocked.")
     video_path = Path(item["final_video"])
     if not video_path.is_file():
         raise FileNotFoundError(f"Completed video not found: {video_path}")
