@@ -47,6 +47,12 @@ jobs:
       - name: Split long Hadith without changing source text
         run: python scripts/split_long_hadith.py
 
+      - name: Prepare approved Rehaan voiceover sample
+        run: |
+          mkdir -p output/voiceover
+          cp data/voice_sample_devanagari.txt output/voiceover/rehan_hadith_1.txt
+          echo "Prepared one approved Devanagari narration sample for manual Clipchamp Rehaan recording."
+
       - name: Render vertical silent video drafts
         env:
           SAMPLE_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.sample_only || 'true' }}
@@ -62,6 +68,7 @@ jobs:
             output/deenify_segments_*.json
             output/videos/*.mp4
             output/video_manifest.json
+            output/voiceover/rehan_hadith_1.txt
           if-no-files-found: error
           retention-days: 30
 
