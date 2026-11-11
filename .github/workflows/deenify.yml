@@ -74,8 +74,9 @@ jobs:
       - name: Generate Hindi narration and assemble Short
         run: python scripts/generate_piper_audio.py
 
+      # Scheduled publishing is paused until Roman Hinglish and Hindi translations are quality-checked.
       - name: Upload to the DEENIFY YouTube channel
-        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.publish == true)
+        if: github.event_name == 'workflow_dispatch' && inputs.publish == true
         env:
           DEENIFY_YOUTUBE_TOKEN_JSON: ${{ secrets.DEENIFY_YOUTUBE_TOKEN_JSON }}
         run: python scripts/upload_youtube.py
