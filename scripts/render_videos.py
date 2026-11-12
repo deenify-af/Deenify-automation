@@ -1,4 +1,4 @@
-"""Render one branded vertical Short with Roman transliteration text."""
+"""Render one branded vertical Short using approved Roman Hinglish subtitles."""
 import json
 import subprocess
 from pathlib import Path
@@ -7,6 +7,7 @@ from PIL import Image, ImageDraw, ImageFont
 OUT = Path("output")
 VIDEOS = OUT / "videos"
 W, H = 1080, 1920
+APPROVED_STATUS = "APPROVED_BY_CHANNEL_OWNER_NOT_SCHOLAR_VERIFIED"
 
 def font(size, bold=False):
     path = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
@@ -59,8 +60,13 @@ def main():
     items = json.loads((OUT / "daily_scripts.json").read_text(encoding="utf-8"))
     if len(items) != 1:
         raise RuntimeError(f"Expected exactly 1 script, got {len(items)}")
-    VIDEOS.mkdir(parents=True, exist_ok=True)
     item = items[0]
+    if item.get("translation_status") != APPROVED_STATUS:
+        raise RuntimeError("Rendering blocked: translation is not channel-owner-approved.")
+    if not item.get("hindi_devanagari", "").strip() or not item.get("roman_hinglish_text", "").strip():
+        raise RuntimeError("Rendering blocked: Hindi narration or Roman Hinglish subtitles are empty.")
+
+    VIDEOS.mkdir(parents=True, exist_ok=True)
     ident = item["content_id"]
     png, mp4 = VIDEOS / f"{ident}.png", VIDEOS / f"{ident}.mp4"
     make_image(item, png)
@@ -73,7 +79,7 @@ def main():
     ], check=True)
     manifest = [{"content_id": item["content_id"], "video": str(mp4), "title": item["youtube_title"], "description": item["youtube_description"]}]
     (OUT / "video_manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
-    print("Rendered one vertical Short.")
+    print("Rendered one approved vertical Short.")
 
 if __name__ == "__main__":
     main()
