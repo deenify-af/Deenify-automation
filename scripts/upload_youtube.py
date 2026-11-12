@@ -6,7 +6,12 @@ from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 
+# These are the exact statuses emitted by scripts/generate_scripts.py.
+# Automatic machine translations are disclosed in the video description and are
+# not represented as scholar-verified.
 PUBLISHABLE_STATUSES = {
+    "OWNER_WORDING_PRESERVED",
+    "AUTOMATIC_LOCAL_MODEL_TRANSLATION",
     "APPROVED_BY_CHANNEL_OWNER_NOT_SCHOLAR_VERIFIED",
     "AI_MACHINE_TRANSLATION_REVIEW_REQUIRED",
 }
