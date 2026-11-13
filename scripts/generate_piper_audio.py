@@ -24,7 +24,7 @@ def main():
     video = OUT / "videos" / f"{ident}.mp4"
     wav = AUDIO / f"{ident}.wav"
     final = FINAL / f"{ident}.mp4"
-    run(["piper", "--model", str(MODEL), "--config", str(CONFIG), "--output_file", str(wav)], input=item["hindi_devanagari"], text=True)
+    run(["piper", "--model", str(MODEL), "--config", str(CONFIG), "--output_file", str(wav)], input=item.get("narration_hindi") or item["hindi_devanagari"], text=True)
     run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-stream_loop", "-1", "-i", str(video), "-i", str(wav), "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", str(final)])
     item["final_video"] = str(final)
     (OUT / "daily_scripts.json").write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")

@@ -37,6 +37,9 @@ def make_image(item, path):
     draw.rounded_rectangle((55, 70, W - 55, H - 70), radius=36, outline=gold, width=4)
     draw.text((W // 2, 180), "DEENIFY", font=font(68, True), fill=gold, anchor="mm")
     draw.text((W // 2, 310), "A TIMELESS HADITH REMINDER", font=font(28, True), fill=ivory, anchor="mm")
+    if item.get("episode_label"):
+        draw.rounded_rectangle((W // 2 - 170, 360, W // 2 + 170, 430), radius=35, fill=gold)
+        draw.text((W // 2, 395), item["episode_label"].upper(), font=font(32, True), fill=(28, 28, 28), anchor="mm")
     text = item["roman_hinglish_text"].replace("ﷺ", "Sallallahu Alaihi Wasallam")
     size = 43
     while size >= 28:
@@ -51,8 +54,11 @@ def make_image(item, path):
         y += int(size * 1.55)
     draw.line((130, 1510, W - 130, 1510), fill=gold, width=3)
     draw.text((W // 2, 1580), item["reference"], font=font(30, True), fill=gold, anchor="mm")
+    if item.get("screen_note"):
+        draw.text((W // 2, 1460), item["screen_note"], font=font(24), fill=ivory, anchor="mm")
     draw.text((W // 2, 1670), "Every Hadith. A Timeless Reminder.", font=font(27), fill=ivory, anchor="mm")
-    draw.text((W // 2, 1760), "FOLLOW FOR MORE REMINDERS", font=font(25, True), fill=ivory, anchor="mm")
+    footer = item.get("next_label") or "FOLLOW FOR MORE REMINDERS"
+    draw.text((W // 2, 1760), footer.upper(), font=font(25, True), fill=gold if item.get("next_label") else ivory, anchor="mm")
     image.save(path)
 
 def main():

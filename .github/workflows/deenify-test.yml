@@ -1,0 +1,53 @@
+name: DEENIFY Test Build (no upload)
+
+# Builds complete Shorts WITHOUT uploading and WITHOUT touching queue progress.
+# Runs on every pull request, or by hand. Never uses the YouTube secret.
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      start:
+        description: "Test from Hadith:episode (e.g. 3:1). Blank = the saved next position."
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # Hadith 1 = owner wording; 2:1 and 3:4 = automatic translation, story episodes.
+        start: ${{ github.event_name == 'workflow_dispatch' && fromJSON(format('["{0}"]', inputs.start)) || fromJSON('["1:1","2:1","3:4"]') }}
+    env:
+      DEENIFY_START_OVERRIDE: ${{ matrix.start }}
+      DEENIFY_MANUAL_SLOT: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: pip install -r requirements.txt
+      - name: Download free Piper Hindi voice
+        run: |
+          mkdir -p models/piper
+          curl -fL --retry 3 -o models/piper/hi_IN-rohan-medium.onnx https://huggingface.co/rhasspy/piper-voices/resolve/main/hi/hi_IN/rohan/medium/hi_IN-rohan-medium.onnx
+          curl -fL --retry 3 -o models/piper/hi_IN-rohan-medium.onnx.json https://huggingface.co/rhasspy/piper-voices/resolve/main/hi/hi_IN/rohan/medium/hi_IN-rohan-medium.onnx.json
+      - run: python scripts/prepare.py
+      - run: python scripts/generate_scripts.py
+      - run: python scripts/render_videos.py
+      - run: python scripts/generate_piper_audio.py
+      - name: Show the script that would be posted
+        run: python -c "import json;d=json.load(open('output/daily_scripts.json'))[0];[print(k+':',d[k]) for k in ('content_id','translation_status','quality_checks','roman_hinglish_text','narration_hindi','youtube_title')]"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-${{ strategy.job-index }}
+          path: output/**
+          retention-days: 14
