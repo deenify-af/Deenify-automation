@@ -1,0 +1,3 @@
+Fonts from Google Fonts (github.com/google/fonts), free to use and redistribute:
+- Luckiest Guy: Apache License 2.0
+- Cinzel, Poppins: SIL Open Font License 1.1
