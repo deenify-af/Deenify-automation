@@ -29,7 +29,7 @@ concurrency:
 jobs:
   produce-and-publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
     env:
       DEENIFY_SCHEDULE_CRON: ${{ github.event.schedule }}
       DEENIFY_MANUAL_SLOT: manual
@@ -53,23 +53,33 @@ jobs:
       - name: Install Python dependencies
         run: pip install -r requirements.txt
 
+      - name: Cache Piper voice
+        uses: actions/cache@v4
+        with:
+          path: models/piper
+          key: piper-hi_IN-rohan-medium-v1
+
       - name: Download free Piper Hindi voice
         run: |
           mkdir -p models/piper
+          if [ -s models/piper/hi_IN-rohan-medium.onnx ]; then echo "Voice already cached"; exit 0; fi
           curl -fL --retry 3 -o models/piper/hi_IN-rohan-medium.onnx https://huggingface.co/rhasspy/piper-voices/resolve/main/hi/hi_IN/rohan/medium/hi_IN-rohan-medium.onnx
           curl -fL --retry 3 -o models/piper/hi_IN-rohan-medium.onnx.json https://huggingface.co/rhasspy/piper-voices/resolve/main/hi/hi_IN/rohan/medium/hi_IN-rohan-medium.onnx.json
+
+      - name: Check stored translations
+        run: python scripts/validate_translations.py
 
       - name: Pick the next Hadith in order
         run: python scripts/prepare.py
 
-      - name: Build script from approved wording (stops if not approved)
+      - name: Build script from stored wording (stops if none is stored)
         run: python scripts/generate_scripts.py
 
-      - name: Render one vertical Short
-        run: python scripts/render_videos.py
+      - name: Hindi narration (Piper)
+        run: python scripts/narrate.py
 
-      - name: Generate Hindi narration and assemble Short
-        run: python scripts/generate_piper_audio.py
+      - name: Render cinematic Short
+        run: python scripts/render_cinematic.py
 
       - name: Upload to the DEENIFY YouTube channel
         if: env.DEENIFY_PRIVACY != 'none'

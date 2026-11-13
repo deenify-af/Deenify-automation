@@ -5,9 +5,9 @@ Rules this module enforces:
 - Long Hadith become consecutive story episodes. The English text is split exactly at
   word/sentence boundaries; joining the episodes reproduces the original byte-for-byte.
 - Progress lives in data/publish_state.json and only moves forward after a confirmed upload.
-- Owner-approved wording in data/approved_translations.json is always preferred. Otherwise the
-  episode is machine-translated; it goes public only if it passes the quality check and is
-  labelled as AI translation. Failed checks are uploaded as Private and listed for review.
+- Wording comes only from the repository: owner-approved wording (data/approved_translations.json)
+  first, then stored AI translations (data/translations/*.json, labelled "not scholar-verified").
+  If an episode has no stored wording, the run stops and alerts; nothing is translated on the fly.
 """
 import json
 import re
@@ -18,6 +18,7 @@ import openpyxl
 SOURCE = Path("data/Sahih-al-Bukhari-Hadiths.xlsx")
 STATE = Path("data/publish_state.json")
 APPROVED = Path("data/approved_translations.json")
+TRANSLATIONS = Path("data/translations")
 
 EPISODE_MAX_WORDS = 85        # one episode must fit comfortably in one Short
 EPISODE_PREFERRED_MIN = 45    # prefer ending an episode at a full stop after this many words
@@ -27,10 +28,10 @@ PUBLIC_STATUSES = {
     "OWNER_WORDING_PRESERVED",
     "APPROVED_BY_CHANNEL_OWNER_NOT_SCHOLAR_VERIFIED",
 }
-# Automatic translation: public only if it passed the quality check, always labelled as AI.
-AUTO_PASSED = "AI_MACHINE_TRANSLATION_AUTO_CHECKED"
-AUTO_FAILED = "AI_MACHINE_TRANSLATION_FAILED_CHECK"   # uploaded as Private, listed for review
-POSTABLE_PUBLICLY = PUBLIC_STATUSES | {AUTO_PASSED}
+# Stored AI translation (Claude), validated by scripts/validate_translations.py, always labelled.
+AI_STORED = "AI_TRANSLATION_CLAUDE_NOT_SCHOLAR_VERIFIED"
+POSTABLE_PUBLICLY = PUBLIC_STATUSES | {AI_STORED}
+LOW_STOCK_EPISODES = 60   # warn when fewer than ~20 days of translated episodes remain
 
 _WORDS = re.compile(r"\S+")
 _SENTENCE_END = re.compile(r"[.!?؟][\"'”’)]*$")
@@ -125,6 +126,26 @@ def load_approved():
 
 def save_approved(data):
     APPROVED.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def load_translations():
+    """All stored AI translations, keyed by content id."""
+    out = {}
+    for f in sorted(TRANSLATIONS.glob("*.json")):
+        out.update(json.loads(f.read_text(encoding="utf-8")))
+    return out
+
+
+def wording_for(cid, approved=None, translations=None):
+    """(hindi, roman, status) for an episode, or None if the repository has no wording for it."""
+    approved = load_approved() if approved is None else approved
+    a = approved.get(cid)
+    if is_publishable(a):
+        return a["hindi_devanagari"], a["roman_hinglish_text"], approval_status(a)
+    t = (load_translations() if translations is None else translations).get(cid)
+    if t and t.get("hindi_devanagari", "").strip() and t.get("roman_hinglish_text", "").strip():
+        return t["hindi_devanagari"], t["roman_hinglish_text"], AI_STORED
+    return None
 
 
 def upcoming(state, hadith, count):

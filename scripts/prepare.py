@@ -9,7 +9,7 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from deenify_queue import load_hadith, load_state, upcoming
+from deenify_queue import LOW_STOCK_EPISODES, load_approved, load_hadith, load_state, load_translations, upcoming, wording_for
 
 OUT = Path("output")
 SLOT_CRONS = {"30 0 * * *": "06:00", "30 6 * * *": "12:00", "30 12 * * *": "18:00"}
@@ -34,6 +34,16 @@ def main():
     label = f"episode {item['episode']} of {item['total_episodes']}" if item["total_episodes"] > 1 else "single Short"
     if gaps:
         print(f"::warning::Hadith {gaps} have no English text or source link in the workbook and were passed over.")
+    ahead, _ = upcoming(state, hadith, LOW_STOCK_EPISODES)
+    approved, stored = load_approved(), load_translations()
+    ready = 0
+    for x in ahead:
+        if wording_for(x["content_id"], approved, stored) is None:
+            break
+        ready += 1
+    if ready < LOW_STOCK_EPISODES:
+        print(f"::warning title=Translations running low::Only {ready} translated episode(s) are queued "
+              f"(about {ready // 3} days). Add the next batch to data/translations/.")
     print(f"Next in order: Hadith {item['hadith_number']} ({label}) -> {item['content_id']}")
 
 

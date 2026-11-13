@@ -1,7 +1,6 @@
 """Move the queue forward after YouTube confirms the upload of a scheduled post.
 
-Moves forward for: a public post, or a post held as Private because its translation failed
-the quality check (listed under "needs_review"). Manual private/unlisted tests never move it.
+Moves forward only for a confirmed public post. Manual private/unlisted tests never move it.
 """
 import json
 import sys
@@ -32,8 +31,6 @@ def main():
         "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
     state["published"].append(entry)
-    if r.get("held_for_review"):
-        state.setdefault("needs_review", []).append(entry)
     for n in r.get("skipped_no_text", []):
         if n not in state["passed_over_no_text"]:
             state["passed_over_no_text"].append(n)

@@ -1,9 +1,8 @@
 """Upload exactly one completed Short.
 
-Requested privacy comes from DEENIFY_PRIVACY (public | unlisted | private, default private).
-A machine translation that FAILED the quality check is never posted publicly: a requested
-public post becomes Private and is marked "held for review".
-The result is written to output/upload_result.json for record_upload.py.
+Privacy comes from DEENIFY_PRIVACY (public | unlisted | private, default private).
+The wording is re-checked against the repository before upload. The result is written to
+output/upload_result.json for record_upload.py.
 """
 import json
 import os
@@ -11,7 +10,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from deenify_queue import AUTO_FAILED, AUTO_PASSED, PUBLIC_STATUSES, is_publishable, load_approved, load_state  # noqa: E402
+from deenify_queue import POSTABLE_PUBLICLY, load_state, wording_for  # noqa: E402
 
 from google.oauth2.credentials import Credentials  # noqa: E402
 from googleapiclient.discovery import build  # noqa: E402
@@ -31,17 +30,11 @@ def main():
     cid = item["content_id"]
 
     status = item.get("translation_status")
+    stored = wording_for(cid)
+    if status not in POSTABLE_PUBLICLY or stored is None or stored[2] != status \
+            or stored[0] != item["hindi_devanagari"]:
+        raise RuntimeError(f"Upload blocked: {cid} wording does not match the repository ({status!r}).")
     held = False
-    if status in PUBLIC_STATUSES:
-        # Re-check owner approval at upload time, from the repository file.
-        if not is_publishable(load_approved().get(cid)):
-            raise RuntimeError(f"Upload blocked: {cid} claims owner approval but is not approved in the repo.")
-    elif status == AUTO_FAILED:
-        if privacy == "public":
-            privacy, held = "private", True
-            print(f"::warning title=Held for review::{cid} failed the translation quality check; uploading as Private.")
-    elif status != AUTO_PASSED:
-        raise RuntimeError(f"Upload blocked: unknown translation status {status!r} for {cid}.")
     if privacy == "public" and any(p["content_id"] == cid for p in load_state()["published"]):
         raise RuntimeError(f"Upload blocked: {cid} is already recorded as published.")
 

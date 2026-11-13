@@ -1,19 +1,20 @@
-"""Build the narration and on-screen script for the selected episode. Fully automatic.
+"""Build the narration and on-screen script for the selected episode from wording stored in the repo.
 
 Wording, in order of preference:
-  1. Owner-approved wording from data/approved_translations.json (e.g. Hadith 1).
-  2. Automatic local translation (auto_translate.py) with a quality check.
-     Passed  -> may be posted publicly, labelled "AI translation, not scholar-verified".
-     Failed  -> the uploader posts it as Private and lists it for review; the queue moves on.
+  1. Owner-approved wording (data/approved_translations.json), e.g. Hadith 1.
+  2. Stored AI translation (data/translations/*.json), labelled "AI anuvaad · scholar-verified nahi".
+Nothing is translated on the fly. If an episode has no stored wording, the run stops with an
+alert so the channel never posts unchecked text.
 
-Story framing (episode intro / "next episode" hook) uses the fixed lines below. They are
-channel narration around the Hadith, never part of the Hadith wording itself.
+Story framing (episode intro / "next episode" hook) uses fixed lines. They are channel
+narration around the Hadith, never part of the Hadith wording itself.
 """
 import json
 from pathlib import Path
 
-from deenify_queue import AUTO_FAILED, AUTO_PASSED, approval_status, is_publishable, load_approved
-from hinglish import to_hinglish
+import sys
+
+from deenify_queue import AI_STORED, wording_for
 
 OUT = Path("output")
 
@@ -31,37 +32,38 @@ def story_frame(item):
     """Fixed spoken intro/outro (Hindi) and on-screen labels (Roman Hinglish) for an episode."""
     ep, total = item["episode"], item["total_episodes"]
     if total == 1:
-        return {"intro_hi": "सहीह बुख़ारी की एक हदीस।", "outro_hi": "", "episode_label": "", "next_label": ""}
+        return {"intro_hi": "सहीह बुख़ारी की एक हदीस।", "intro_roman": "Sahih Bukhari ki ek Hadith.",
+                "outro_hi": "", "outro_roman": "", "episode_label": "", "next_label": ""}
     intro = f"सहीह बुख़ारी की हदीस, हिस्सा {hindi_number(ep)}।"
+    intro_roman = f"Sahih Bukhari ki Hadith, hissa {ep}."
     if ep > 1:
-        intro = f"पिछले हिस्से से आगे। {intro}"
+        intro, intro_roman = f"पिछले हिस्से से आगे। {intro}", f"Pichhle hisse se aage. {intro_roman}"
     if ep < total:
         outro = "अगला हिस्सा अगली वीडियो में। फ़ॉलो कीजिए, ताकि यह हदीस अधूरी न रहे।"
+        outro_roman = "Agla hissa agli video mein. Follow kijiye, taaki yeh Hadith adhoori na rahe."
         next_label = f"Agla hissa ({ep + 1}/{total}) agli video mein"
     else:
-        outro, next_label = "यह हदीस यहाँ पूरी हुई।", "Hadith mukammal"
-    return {"intro_hi": intro, "outro_hi": outro, "episode_label": f"Hissa {ep} / {total}", "next_label": next_label}
+        outro, outro_roman, next_label = "यह हदीस यहाँ पूरी हुई।", "Yeh Hadith yahan poori hui.", "Hadith mukammal"
+    return {"intro_hi": intro, "intro_roman": intro_roman, "outro_hi": outro, "outro_roman": outro_roman,
+            "episode_label": f"Hissa {ep} / {total}", "next_label": next_label}
 
 
 def main():
     item = json.loads((OUT / "hadith_queue.json").read_text(encoding="utf-8"))[0]
     cid, number = item["content_id"], item["hadith_number"]
-    approval = load_approved().get(cid)
-    checks = None
-    if is_publishable(approval):
-        hindi, roman, status = approval["hindi_devanagari"], approval["roman_hinglish_text"], approval_status(approval)
+    wording = wording_for(cid)
+    if wording is None:
+        print(f"::error title=No translation stored::{cid} (Hadith {number}) has no stored wording yet. "
+              "Publishing pauses here until the next translation batch is added to data/translations/.")
+        sys.exit(1)
+    hindi, roman, status = wording
+    if status == AI_STORED:
+        note = ("AI translation (Claude) from the English text of the source. It is NOT a scholar-verified "
+                "translation and may contain errors. Refer to the original source.")
+        screen_note = "AI anuvaad · scholar-verified nahi"
+    else:
         note = "Hindi and Roman Hinglish wording approved by the channel owner. It is not a scholar-verified translation."
         screen_note = ""
-    else:
-        from auto_translate import translate_checked
-        hindi, passed, checks = translate_checked(item["episode_english"])
-        roman = to_hinglish(hindi)
-        status = AUTO_PASSED if passed else AUTO_FAILED
-        note = ("Automatic AI translation from the English text, checked by software only. "
-                "It is NOT a scholar-verified translation and may contain errors. Refer to the original source.")
-        screen_note = "AI anuvaad · scholar-verified nahi"
-        print(f"Automatic translation {'PASSED' if passed else 'FAILED'} the quality check: "
-              + json.dumps({k: v for k, v in checks.items() if k != 'back_translation'}))
 
     frame = story_frame(item)
     ep, total = item["episode"], item["total_episodes"]
@@ -73,10 +75,12 @@ def main():
         "topic": item.get("topic", ""), "narrator": item.get("narrator", ""),
         "english": item["episode_english"],
         "hindi_devanagari": hindi, "roman_hinglish_text": roman, "narration_hindi": narration,
+        "intro_hi": frame["intro_hi"], "intro_roman": frame["intro_roman"],
+        "outro_hi": frame["outro_hi"], "outro_roman": frame["outro_roman"],
         "episode_label": frame["episode_label"], "next_label": frame["next_label"], "screen_note": screen_note,
         "reference": reference, "source": item["source"], "slot": item["slot"],
         "skipped_no_text": item.get("skipped_no_text", []),
-        "translation_status": status, "translation_note": note, "quality_checks": checks,
+        "translation_status": status, "translation_note": note,
         "youtube_title": f"{item.get('topic') or 'Hadith Reminder'} | Bukhari #{number}{part} #Shorts",
         "youtube_description": (
             f"{reference}{part}\n"
