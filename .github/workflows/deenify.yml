@@ -103,6 +103,14 @@ jobs:
           echo "::error::Upload succeeded but progress could not be saved. Fix data/publish_state.json before the next run."
           exit 1
 
+      - name: Post to Instagram Reels (skips until DEENIFY_INSTAGRAM_TOKEN is set)
+        if: env.DEENIFY_PRIVACY == 'public'
+        continue-on-error: true   # an Instagram problem must never stop YouTube posting
+        env:
+          DEENIFY_INSTAGRAM_TOKEN: ${{ secrets.DEENIFY_INSTAGRAM_TOKEN }}
+          DEENIFY_INSTAGRAM_USER_ID: ${{ vars.DEENIFY_INSTAGRAM_USER_ID }}
+        run: python scripts/upload_instagram.py
+
       - name: Save production record
         if: always()
         uses: actions/upload-artifact@v6
