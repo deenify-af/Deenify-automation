@@ -1,8 +1,17 @@
 {
-  "next_hadith": 1,
+  "next_hadith": 2,
   "next_episode": 1,
   "note": "Strict order. Moves forward only after YouTube confirms a scheduled public upload (scripts/record_upload.py). Restarted at Hadith 1 on 13 Nov 2026 with the cinematic style; earlier uploads were deleted by the owner.",
-  "published": [],
+  "published": [
+    {
+      "content_id": "bukhari-1",
+      "url": "https://www.youtube.com/watch?v=5xcfXoB6oYs",
+      "slot": "12:00",
+      "privacy": "public",
+      "translation_status": "OWNER_WORDING_PRESERVED",
+      "at": "2026-11-13T07:47:15+00:00"
+    }
+  ],
   "passed_over_no_text": [],
   "earlier_uploads_before_reset": [
     {
