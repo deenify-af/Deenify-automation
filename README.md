@@ -18,11 +18,22 @@ Fully automatic cinematic YouTube Shorts and Instagram Reels from Sahih al-Bukha
    - Captions follow the narration word by word (Luckiest Guy, white with dark outline, spoken word in gold).
    - The narration is the free local Piper `hi_IN-rohan-medium` voice.
 
+## Friday full-surah videos
+
+Every **Friday at 12:00 India time**, one complete surah goes up as a landscape YouTube video, in order from 1 to 114 (`data/quran_state.json`).
+
+- **Ayah by ayah:** each ayah is recited in full by Mishary Rashid Alafasy, then its Urdu meaning is read by a free neural voice (`ur-PK-AsadNeural`, through edge-tts). The Arabic and the Hinglish (Roman Urdu) appear on screen. Surahs other than 1 and 9 open with the Bismillah.
+- **Always one full video per surah**, never cut. Al-Baqarah is about 4 hours.
+- **Wording:** the published Maududi translation (Urdu + Roman Urdu) from `data/quran/quran_maududi.json`. There is no AI translation; sources are in `data/quran/SOURCES.md`. The Arabic uses the Madinah Mushaf (KFGQPC) font from the `quran-text` package.
+- **Timing:** built at 02:00 IST on Friday (with a 06:00 backup), then uploaded as a scheduled video, which YouTube makes public at exactly 12:00 IST. It also gets chapters per ayah group and a custom thumbnail.
+- **Needs a verified YouTube channel** (youtube.com/verify) for videos over 15 minutes and for custom thumbnails.
+
 ## Workflows
 
 | Workflow | When | Uploads? |
 |---|---|---|
 | DEENIFY Daily Shorts | Every 6 hours, or by hand | Scheduled: public. By hand: choose none / private / unlisted / public. |
+| DEENIFY Friday Surah | Fridays 02:00 IST (backup 06:00), or by hand | Scheduled: public at Friday 12:00 IST. By hand: none / private / unlisted / scheduled. |
 | DEENIFY Test Build (no upload) | Every pull request, or by hand | Never. Download the built Shorts from the run's artifacts. |
 
 ## Keeping it running for years

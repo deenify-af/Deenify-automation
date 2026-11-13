@@ -6,3 +6,5 @@ onnxruntime==1.31.1
 google-api-python-client==2.202.0
 google-auth==2.62.2
 google-auth-httplib2==0.4.4
+edge-tts==7.3.1
+quran-text==0.1.0

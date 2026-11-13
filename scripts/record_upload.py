@@ -9,6 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from deenify_queue import load_state, save_state  # noqa: E402
+import quran_queue  # noqa: E402
 
 RESULT = Path("output/upload_result.json")
 
@@ -18,6 +19,9 @@ def main():
         print("No upload result; queue position unchanged.")
         return
     r = json.loads(RESULT.read_text(encoding="utf-8"))
+    if r.get("series") == "quran-surah":
+        record_surah(r)
+        return
     if r.get("privacy") != "public" and not r.get("held_for_review"):
         print(f"{r['content_id']} uploaded as {r.get('privacy')} (test); queue position unchanged.")
         return
@@ -40,6 +44,23 @@ def main():
         state["next_hadith"], state["next_episode"] = r["hadith_number"] + 1, 1
     save_state(state)
     print(f"Recorded {r['content_id']}. Next: Hadith {state['next_hadith']}, episode {state['next_episode']}.")
+
+
+def record_surah(r):
+    if r.get("privacy") not in ("public", "scheduled"):
+        print(f"{r['content_id']} uploaded as {r.get('privacy')} (test); queue position unchanged.")
+        return
+    state = quran_queue.load_state()
+    if state["next_surah"] > r["surah"]:
+        print(f"{r['content_id']} was already recorded; nothing to do.")
+        return
+    state["published"].append({
+        "content_id": r["content_id"], "url": r["url"], "privacy": r.get("privacy"),
+        "publish_at": r.get("publish_at"), "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    })
+    state["next_surah"] = r["surah"] + 1
+    quran_queue.save_state(state)
+    print(f"Recorded {r['content_id']}. Next: Surah {state['next_surah']}.")
 
 
 if __name__ == "__main__":

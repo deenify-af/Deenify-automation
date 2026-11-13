@@ -1,0 +1,107 @@
+name: DEENIFY Friday Surah
+
+# One complete surah per week, in order 1 to 114, as a landscape YouTube video:
+# each ayah recited (Alafasy), then its Urdu meaning (neural voice) with Hinglish on screen.
+# Built early on Friday morning and uploaded as a scheduled video that YouTube makes public
+# at exactly Friday 12:00 IST. The Hadith Shorts workflow is separate and unchanged.
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: "'none' = build only (download it from the run's artifacts). 'private'/'unlisted' = test upload, queue does not move. 'scheduled' = real post, public next Friday 12:00 IST."
+        required: true
+        type: choice
+        options: ["none", "private", "unlisted", "scheduled"]
+        default: "none"
+      surah:
+        description: "Test a specific surah number (only with none/private/unlisted). Blank = the next one in order."
+        required: false
+        default: ""
+  schedule:
+    - cron: "30 20 * * 4"   # Friday 02:00 IST: main build
+    - cron: "30 0 * * 5"    # Friday 06:00 IST: backup, does nothing if this week's surah is already scheduled
+
+permissions:
+  contents: write   # only to save progress (data/quran_state.json)
+
+concurrency:
+  group: deenify-friday-surah
+  cancel-in-progress: false
+
+jobs:
+  build-and-schedule:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      DEENIFY_PRIVACY: ${{ github.event_name == 'schedule' && 'scheduled' || inputs.upload }}
+      DEENIFY_START_OVERRIDE: ${{ github.event_name == 'workflow_dispatch' && inputs.upload != 'scheduled' && inputs.surah || '' }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install FFmpeg and Arabic text shaping
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg libraqm0 libfribidi0
+      - run: pip install -r requirements.txt
+
+      - name: Check the Quran text is the verified version
+        run: python scripts/verify_quran_text.py
+
+      - name: Pick the next surah in order
+        run: python scripts/surah_script.py
+
+      - name: Recitation + Urdu voice, ayah by ayah
+        if: env.DEENIFY_SKIP != '1'
+        run: python scripts/surah_audio.py
+
+      - name: Render landscape video
+        if: env.DEENIFY_SKIP != '1'
+        run: python scripts/surah_render.py
+
+      - name: Upload to YouTube
+        if: env.DEENIFY_SKIP != '1' && env.DEENIFY_PRIVACY != 'none'
+        env:
+          DEENIFY_YOUTUBE_TOKEN_JSON: ${{ secrets.DEENIFY_YOUTUBE_TOKEN_JSON }}
+        run: python scripts/upload_youtube.py
+
+      - name: Save progress (scheduled uploads only)
+        if: env.DEENIFY_SKIP != '1' && env.DEENIFY_PRIVACY == 'scheduled'
+        run: |
+          python scripts/record_upload.py
+          if git diff --quiet data/quran_state.json; then exit 0; fi
+          git config user.name "deenify-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/quran_state.json
+          git commit -m "Record scheduled $(python -c 'import json;print(json.load(open("output/upload_result.json"))["content_id"])')"
+          for i in 1 2 3 4 5; do
+            git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0
+            sleep 7
+          done
+          echo "::error::Upload succeeded but progress could not be saved. Fix data/quran_state.json before next Friday."
+          exit 1
+
+      - name: Keep the video for review (build-only runs)
+        if: always() && env.DEENIFY_PRIVACY == 'none'
+        uses: actions/upload-artifact@v6
+        with:
+          name: surah-video-${{ github.run_number }}
+          path: |
+            output/final_videos/**
+            output/daily_scripts.json
+          retention-days: 7
+
+      - name: Save production record
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: surah-record-${{ github.run_number }}
+          path: |
+            output/daily_scripts.json
+            output/timeline.json
+            output/upload_result.json
+            output/final_videos/*.jpg
+          if-no-files-found: warn
+          retention-days: 30

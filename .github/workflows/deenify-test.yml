@@ -59,3 +59,37 @@ jobs:
           name: test-${{ strategy.job-index }}
           path: output/**
           retention-days: 14
+
+  surah:
+    # Friday full-surah videos: 1 = Al-Fatiha (no extra Bismillah), 112 = short, 67 = ~20 min (speed check).
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        surah: ["1", "112", "67"]
+    env:
+      DEENIFY_START_OVERRIDE: ${{ matrix.surah }}
+      DEENIFY_PRIVACY: none
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg libraqm0 libfribidi0
+      - run: pip install -r requirements.txt
+      - run: python scripts/verify_quran_text.py
+      - run: python scripts/surah_script.py
+      - run: python scripts/surah_audio.py
+      - run: python scripts/surah_render.py
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: surah-test-${{ matrix.surah }}
+          path: |
+            output/final_videos/**
+            output/daily_scripts.json
+            output/timeline.json
+          retention-days: 14
