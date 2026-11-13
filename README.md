@@ -16,7 +16,7 @@ Fully automatic cinematic YouTube Shorts and Instagram Reels from Sahih al-Bukha
    - The scene is a sky with stars and a crescent, a drifting mosque skyline, swaying lanterns, gold dust and a faint geometric pattern.
    - Each Hadith has its own colour theme.
    - Captions follow the narration word by word (Luckiest Guy, white with dark outline, spoken word in gold).
-   - The narration is the free local Piper `hi_IN-rohan-medium` voice.
+   - The narration is the free local Kokoro voice `hm_omega` (male Hindi).
 
 ## Friday full-surah videos
 

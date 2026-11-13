@@ -1,4 +1,4 @@
-"""Hindi narration with Piper (free, local) plus a caption timeline.
+"""Hindi narration with Kokoro (voice hm_omega; free, local, Apache-2.0) plus a caption timeline.
 
 Each spoken sentence is synthesised separately, so we know exactly when it starts and ends.
 The matching Roman Hinglish caption is attached to each sentence for word-by-word captions.
@@ -6,15 +6,16 @@ Writes output/audio/<id>.wav and output/timeline.json.
 """
 import json
 import re
-import subprocess
 import wave
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
 
 OUT = Path("output")
-MODEL = Path("models/piper/hi_IN-rohan-medium.onnx")
-CONFIG = Path("models/piper/hi_IN-rohan-medium.onnx.json")
+MODEL = Path("models/kokoro/kokoro-v1.0.onnx")
+VOICES = Path("models/kokoro/voices-v1.0.bin")
+VOICE, SPEED, LANG = "hm_omega", 0.9, "hi"
 LEAD, GAP, TAIL = 0.5, 0.38, 1.4          # seconds of silence: before, between sentences, after
 
 
@@ -37,12 +38,26 @@ def pair_roman(hindi_parts, roman_text):
     return out
 
 
+@lru_cache(maxsize=1)
+def kokoro():
+    from kokoro_onnx import Kokoro
+    return Kokoro(str(MODEL), str(VOICES))
+
+
+def trim(x, thr=0.008):
+    """Cut leading/trailing near-silence so the gaps between sentences stay even."""
+    idx = np.where(np.abs(x) > thr)[0]
+    return x[max(0, idx[0] - 240):idx[-1] + 2400] if len(idx) else x
+
+
 def synth(text, path):
-    subprocess.run(["piper", "--model", str(MODEL), "--config", str(CONFIG), "--output_file", str(path)],
-                   input=text, text=True, check=True, capture_output=True)
-    with wave.open(str(path)) as w:
-        rate = w.getframerate()
-        data = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16)
+    samples, rate = kokoro().create(text, voice=VOICE, speed=SPEED, lang=LANG)
+    data = (np.clip(trim(np.asarray(samples, dtype=np.float64)), -1, 1) * 32767).astype(np.int16)
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(data.tobytes())
     return rate, data
 
 
