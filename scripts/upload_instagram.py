@@ -65,10 +65,21 @@ def caption(item):
     return "\n".join(lines)[:2150]
 
 
+def check(token):
+    """Read-only: confirm the token reaches the Instagram account and may publish. Posts nothing."""
+    ig = find_ig_user(token)
+    acct = call("GET", f"{GRAPH}/{ig}", {"fields": "username,name", "access_token": token})
+    lim = call("GET", f"{GRAPH}/{ig}/content_publishing_limit", {"fields": "quota_usage,config", "access_token": token})
+    print(f"Instagram connection OK: @{acct.get('username')} (id {ig}). Publishing quota: {json.dumps(lim.get('data'))}")
+
+
 def main():
     token = os.environ.get("DEENIFY_INSTAGRAM_TOKEN", "").strip()
     if not token:
         print("Instagram not set up yet (no DEENIFY_INSTAGRAM_TOKEN); skipping.")
+        return
+    if "--check" in sys.argv:
+        check(token)
         return
     item = json.loads((OUT / "daily_scripts.json").read_text(encoding="utf-8"))[0]
     yt = OUT / "upload_result.json"
