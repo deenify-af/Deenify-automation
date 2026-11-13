@@ -281,15 +281,48 @@ def chapters(item, tl):
     return out if len(out) >= 3 else []
 
 
-def thumbnail(item, path, theme):
-    img = rc.sky_layer(theme).resize((1280, 720)).convert("RGBA")
+THUMB_TEMPLATE = Path("assets/thumbnail_template.png")   # owner's design: Quran on rehal, lanterns, badge, credits
+# One hook is picked at random for each surah (fixed per surah, so a re-run gives the same thumbnail).
+THUMB_HOOKS = [
+    (["DILON KA SUKOON"], "Allah ki yaad se dilon ko sukoon milta hai (13:28)"),
+    (["Kya aap bhi ghar mein", "sukoon chahte hain?"], "Suniye aur samjhiye, har ayat ka matlab"),
+]
+
+
+def _glow_text(img, xy, text, f, fill, stroke=3):
+    from PIL import ImageFilter
+    g = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    ImageDraw.Draw(g).text(xy, text, font=f, fill=(0, 0, 0, 220), anchor="mm", stroke_width=stroke + 6, stroke_fill=(0, 0, 0, 220))
+    img.alpha_composite(g.filter(ImageFilter.GaussianBlur(8)))
+    ImageDraw.Draw(img).text(xy, text, font=f, fill=fill, anchor="mm", stroke_width=stroke, stroke_fill=(20, 16, 10))
+
+
+def _fit(d, text, name, size, maxw, weight=None, floor=20):
+    f = font(name, size, weight)
+    while d.textlength(text, font=f) > maxw and size > floor:
+        size -= 2
+        f = font(name, size, weight)
+    return f
+
+
+def thumbnail(item, path, theme=None):
+    import random
+    gold, white = (232, 196, 108), (255, 255, 255)
+    img = Image.open(THUMB_TEMPLATE).convert("RGBA")
     d = ImageDraw.Draw(img)
-    d.rounded_rectangle((60, 60, 1220, 660), radius=40, outline=GOLD, width=6)
-    d.text((640, 230), item["surah_name_arabic"], font=quran_font(170), fill=GOLD, anchor="mm", direction="rtl")
-    d.text((640, 420), f"SURAH {item['surah_name'].upper()}", font=font("Cinzel-VF.ttf", 92, 700), fill=IVORY,
-           anchor="mm", stroke_width=3, stroke_fill=MIDNIGHT)
-    d.text((640, 540), "Urdu Tarjuma + Hinglish", font=font("Poppins-ExtraBold.ttf", 58), fill=GOLD, anchor="mm",
-           stroke_width=3, stroke_fill=MIDNIGHT)
+    hook, sub = random.Random(f"deenify-surah-{item['surah']}").choice(THUMB_HOOKS)
+    item["thumbnail_hook"] = " ".join(hook)
+    fh = font("Poppins-ExtraBold.ttf", 46 if len(hook) == 1 else 40)
+    for i, line in enumerate(hook):
+        _glow_text(img, (975, 185 - 46 * (len(hook) - 1 - i)), line, fh, white)
+    _glow_text(img, (1000, 228), sub, _fit(d, sub, "Poppins-SemiBold.ttf", 24, 560), gold, stroke=2)
+    _glow_text(img, (1000, 293), "SURAH", font("Cinzel-VF.ttf", 88, 700), gold)
+    name = item["surah_name"].upper()
+    _glow_text(img, (1000, 382), name, _fit(d, name, "Cinzel-VF.ttf", 88, 610, 700, 50), gold)
+    meta = f"{item['surah_meaning']} • {item['ayat_count']} Ayat • {item['revelation']} • Arabic Tilawat"
+    if d.textlength(meta, font=font("Poppins-SemiBold.ttf", 26)) > 620:
+        meta = f"{item['surah_meaning']} • {item['ayat_count']} Ayat • {item['revelation']}"
+    _glow_text(img, (1000, 456), meta, _fit(d, meta, "Poppins-SemiBold.ttf", 30, 620, floor=22), white, stroke=2)
     img.convert("RGB").save(path, quality=92)
 
 
