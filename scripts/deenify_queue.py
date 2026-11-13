@@ -31,7 +31,7 @@ PUBLIC_STATUSES = {
 # Stored AI translation (Claude), validated by scripts/validate_translations.py, always labelled.
 AI_STORED = "AI_TRANSLATION_CLAUDE_NOT_SCHOLAR_VERIFIED"
 POSTABLE_PUBLICLY = PUBLIC_STATUSES | {AI_STORED}
-LOW_STOCK_EPISODES = 40   # warn when fewer than ~20 days (2 Hadith posts a day) of translations remain
+LOW_STOCK_EPISODES = 80   # warn when fewer than ~20 days (4 posts a day) of translations remain
 
 _WORDS = re.compile(r"\S+")
 _SENTENCE_END = re.compile(r"[.!?؟][\"'”’)]*$")

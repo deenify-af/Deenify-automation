@@ -2,12 +2,7 @@
 
 **Every Hadith. A Timeless Reminder.**
 
-Fully automatic cinematic YouTube Shorts and Instagram Reels, four a day, every 6 hours, running in GitHub Actions (no laptop, no paid services):
-
-| India time | Series |
-|---|---|
-| 00:00 and 12:00 | Sahih al-Bukhari Hadith (2 a day) |
-| 06:00 and 18:00 | Quran, ayat ba ayat (2 a day) |
+Fully automatic cinematic YouTube Shorts and Instagram Reels from Sahih al-Bukhari, four a day, every 6 hours at **00:00, 06:00, 12:00 and 18:00 India time**, running in GitHub Actions (no laptop, no paid services).
 
 ## How it works
 
@@ -23,25 +18,27 @@ Fully automatic cinematic YouTube Shorts and Instagram Reels, four a day, every 
    - Captions follow the narration word by word (Luckiest Guy, white with dark outline, spoken word in gold).
    - The narration is the free local Piper `hi_IN-rohan-medium` voice.
 
-## Quran ayat series
+## Friday full-surah videos
 
-1. **Strict mushaf order**, 1:1 to 114:6. Progress is kept in `data/quran_state.json` and moves forward only after a confirmed public upload.
-2. **One ayah per Short.** About 11 very long ayat (e.g. 2:282) get two parts: part 1 is the recitation and part 2 is the meaning. The text is never cut.
-3. **Audio:** the full ayah recited by Mishary Rashid Alafasy, then the Urdu meaning read by a free neural Urdu voice (`ur-PK-AsadNeural`, through edge-tts).
-4. **On screen:** the Arabic in the Madinah Mushaf font (KFGQPC, loaded from the `quran-text` package), then word-by-word Hinglish (Roman Urdu) captions.
-5. **Wording:** the published Maududi translation (Urdu + Roman Urdu) from `data/quran/quran_maududi.json`. There is no AI translation. Sources are in `data/quran/SOURCES.md`.
+Every **Friday at 12:00 India time**, one complete surah goes up as a landscape YouTube video, in order from 1 to 114 (`data/quran_state.json`).
+
+- **Ayah by ayah:** each ayah is recited in full by Mishary Rashid Alafasy, then its Urdu meaning is read by a free neural voice (`ur-PK-AsadNeural`, through edge-tts). The Arabic and the Hinglish (Roman Urdu) appear on screen. Surahs other than 1 and 9 open with the Bismillah.
+- **Always one full video per surah**, never cut. Al-Baqarah is about 4 hours.
+- **Wording:** the published Maududi translation (Urdu + Roman Urdu) from `data/quran/quran_maududi.json`. There is no AI translation; sources are in `data/quran/SOURCES.md`. The Arabic uses the Madinah Mushaf (KFGQPC) font from the `quran-text` package.
+- **Timing:** built at 02:00 IST on Friday (with a 06:00 backup), then uploaded as a scheduled video, which YouTube makes public at exactly 12:00 IST. It also gets chapters per ayah group and a custom thumbnail.
+- **Needs a verified YouTube channel** (youtube.com/verify) for videos over 15 minutes and for custom thumbnails.
 
 ## Workflows
 
 | Workflow | When | Uploads? |
 |---|---|---|
-| DEENIFY Daily Shorts | Every 6 hours, or by hand | Scheduled: public. By hand: choose the series (hadith / quran) and none / private / unlisted / public. |
-| DEENIFY Test Build (no upload) | Every pull request, or by hand (e.g. `quran:2:255`, `hadith:3:1`) | Never. Download the built Shorts from the run's artifacts. |
+| DEENIFY Daily Shorts | Every 6 hours, or by hand | Scheduled: public. By hand: choose none / private / unlisted / public. |
+| DEENIFY Friday Surah | Fridays 02:00 IST (backup 06:00), or by hand | Scheduled: public at Friday 12:00 IST. By hand: none / private / unlisted / scheduled. |
+| DEENIFY Test Build (no upload) | Every pull request, or by hand | Never. Download the built Shorts from the run's artifacts. |
 
 ## Keeping it running for years
 
-- **Translations:** a weekly scheduled Claude task (Mondays) tops `data/translations/` up to about 30 days of stock and validates it, with no reminders needed. Hadith now post 2 a day, so the same stock lasts twice as long. The Quran series needs no translation work.
-- **YouTube API limit:** each upload uses 1,600 of the default 10,000 daily quota units, so about 6 uploads a day is the ceiling. Four a day stays safely below it.
+- **Translations:** a weekly scheduled Claude task (Mondays) tops `data/translations/` up to about 30 days of stock and validates it, with no reminders needed.
 - **YouTube login:** the Google Cloud OAuth app must be **In production** (not *Testing*), or Google expires the upload permission after 7 days.
 - **Actions minutes:** each run takes a few minutes, well inside the free 2,000 minutes per month for private repos.
 - **Versions:** Python packages are pinned in `requirements.txt`, and the voice model is cached between runs.

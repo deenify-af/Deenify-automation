@@ -43,7 +43,7 @@ def main():
         ready += 1
     if ready < LOW_STOCK_EPISODES:
         print(f"::warning title=Translations running low::Only {ready} translated episode(s) are queued "
-              f"(about {ready // 2} days at 2 Hadith a day). Add the next batch to data/translations/.")
+              f"(about {ready // 4} days). Add the next batch to data/translations/.")
     print(f"Next in order: Hadith {item['hadith_number']} ({label}) -> {item['content_id']}")
 
 

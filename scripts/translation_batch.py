@@ -35,7 +35,7 @@ def main():
     cmd = sys.argv[1] if len(sys.argv) > 1 else "stock"
     if cmd == "stock":
         ready, _ = queue_status(2000)
-        print(json.dumps({"ready_episodes": ready, "days_at_2_per_day": ready // 2, "days_at_4_per_day": ready // 4}))
+        print(json.dumps({"ready_episodes": ready, "days_at_4_per_day": ready // 4}))
     elif cmd == "next":
         n = int(sys.argv[2]) if len(sys.argv) > 2 else 40
         _, missing = queue_status(len(load_translations()) + n + 500)
