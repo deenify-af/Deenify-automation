@@ -34,18 +34,18 @@ jobs:
           cache: pip
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: pip install -r requirements.txt
-      - name: Cache Piper voice
+      - name: Cache Kokoro voice model
         uses: actions/cache@v5
         with:
-          path: models/piper
-          key: piper-hi_IN-rohan-medium-v1
+          path: models/kokoro
+          key: kokoro-v1.0-onnx
 
-      - name: Download free Piper Hindi voice
+      - name: Download free Kokoro voice model (first run only)
         run: |
-          mkdir -p models/piper
-          if [ -s models/piper/hi_IN-rohan-medium.onnx ]; then echo "Voice already cached"; exit 0; fi
-          curl -fL --retry 3 -o models/piper/hi_IN-rohan-medium.onnx https://huggingface.co/rhasspy/piper-voices/resolve/main/hi/hi_IN/rohan/medium/hi_IN-rohan-medium.onnx
-          curl -fL --retry 3 -o models/piper/hi_IN-rohan-medium.onnx.json https://huggingface.co/rhasspy/piper-voices/resolve/main/hi/hi_IN/rohan/medium/hi_IN-rohan-medium.onnx.json
+          mkdir -p models/kokoro
+          if [ -s models/kokoro/kokoro-v1.0.onnx ] && [ -s models/kokoro/voices-v1.0.bin ]; then echo "Voice model cached"; exit 0; fi
+          curl -fL --retry 3 -o models/kokoro/kokoro-v1.0.onnx https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx
+          curl -fL --retry 3 -o models/kokoro/voices-v1.0.bin https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin
       - run: python scripts/validate_translations.py
       - run: python scripts/prepare.py
       - run: python scripts/generate_scripts.py
