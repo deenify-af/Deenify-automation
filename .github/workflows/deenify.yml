@@ -14,7 +14,8 @@ on:
           - "public"
         default: "none"
   schedule:
-    # 06:00, 12:00 and 18:00 Asia/Kolkata = 00:30, 06:30 and 12:30 UTC
+    # Every 6 hours: 00:00, 06:00, 12:00 and 18:00 Asia/Kolkata = 18:30, 00:30, 06:30 and 12:30 UTC
+    - cron: "30 18 * * *"
     - cron: "30 0 * * *"
     - cron: "30 6 * * *"
     - cron: "30 12 * * *"
