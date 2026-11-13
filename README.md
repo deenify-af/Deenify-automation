@@ -2,7 +2,7 @@
 
 **Every Hadith. A Timeless Reminder.**
 
-Fully automatic cinematic YouTube Shorts from Sahih al-Bukhari, three a day at **06:00, 12:00 and 18:00 India time**, running in GitHub Actions (no laptop, no paid services).
+Fully automatic cinematic YouTube Shorts and Instagram Reels from Sahih al-Bukhari, four a day, every 6 hours at **00:00, 06:00, 12:00 and 18:00 India time**, running in GitHub Actions (no laptop, no paid services).
 
 ## How it works
 
@@ -22,12 +22,12 @@ Fully automatic cinematic YouTube Shorts from Sahih al-Bukhari, three a day at *
 
 | Workflow | When | Uploads? |
 |---|---|---|
-| DEENIFY Daily Shorts | 3× daily schedule, or by hand | Scheduled: public. By hand: choose none / private / unlisted / public. |
+| DEENIFY Daily Shorts | Every 6 hours, or by hand | Scheduled: public. By hand: choose none / private / unlisted / public. |
 | DEENIFY Test Build (no upload) | Every pull request, or by hand | Never. Download the built Shorts from the run's artifacts. |
 
 ## Keeping it running for years
 
-- **Translations:** a monthly scheduled Claude task adds the next batch to `data/translations/` and validates it.
+- **Translations:** a weekly scheduled Claude task (Mondays) tops `data/translations/` up to about 30 days of stock and validates it, with no reminders needed.
 - **YouTube login:** the Google Cloud OAuth app must be **In production** (not *Testing*), or Google expires the upload permission after 7 days.
 - **Actions minutes:** each run takes a few minutes, well inside the free 2,000 minutes per month for private repos.
 - **Versions:** Python packages are pinned in `requirements.txt`, and the voice model is cached between runs.

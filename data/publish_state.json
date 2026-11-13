@@ -1,26 +1,27 @@
 {
-  "next_hadith": 2,
+  "next_hadith": 1,
   "next_episode": 1,
-  "note": "Strict order. Moves forward only after YouTube confirms a scheduled upload (scripts/record_upload.py). Starts at Hadith 2: Hadith 1 is already on the channel (owner-approved wording).",
+  "note": "Strict order. Moves forward only after YouTube confirms a scheduled public upload (scripts/record_upload.py). Restarted at Hadith 1 on 13 Nov 2026 with the cinematic style; earlier uploads were deleted by the owner.",
   "published": [],
   "passed_over_no_text": [],
   "earlier_uploads_before_reset": [
     {
       "content_id": "bukhari-1",
       "url": "https://www.youtube.com/watch?v=l75jxhJAYGU",
-      "uploaded": "2026-11-11"
+      "uploaded": "2026-11-11",
+      "note": "deleted by owner (old style); re-made in new style"
     },
     {
       "content_id": "bukhari-6",
       "url": "https://www.youtube.com/watch?v=zK2Fq_SuLGQ",
       "uploaded": "2026-11-11",
-      "note": "unchecked machine translation; owner deleting"
+      "note": "deleted by owner (old style); re-made in new style"
     },
     {
       "content_id": "bukhari-11",
       "url": "https://www.youtube.com/watch?v=NalaCFU1Pc4",
       "uploaded": "2026-11-12",
-      "note": "unchecked machine translation; owner deleting"
+      "note": "deleted by owner (old style); re-made in new style"
     }
   ]
 }

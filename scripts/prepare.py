@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo
 from deenify_queue import LOW_STOCK_EPISODES, load_approved, load_hadith, load_state, load_translations, upcoming, wording_for
 
 OUT = Path("output")
-SLOT_CRONS = {"30 0 * * *": "06:00", "30 6 * * *": "12:00", "30 12 * * *": "18:00"}
+SLOT_CRONS = {"30 18 * * *": "00:00", "30 0 * * *": "06:00", "30 6 * * *": "12:00", "30 12 * * *": "18:00"}
 
 
 def main():
@@ -43,7 +43,7 @@ def main():
         ready += 1
     if ready < LOW_STOCK_EPISODES:
         print(f"::warning title=Translations running low::Only {ready} translated episode(s) are queued "
-              f"(about {ready // 3} days). Add the next batch to data/translations/.")
+              f"(about {ready // 4} days). Add the next batch to data/translations/.")
     print(f"Next in order: Hadith {item['hadith_number']} ({label}) -> {item['content_id']}")
 
 
