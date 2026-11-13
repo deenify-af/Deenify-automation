@@ -1,0 +1,7 @@
+{
+  "next_surah": 1,
+  "next_ayah": 1,
+  "next_part": 1,
+  "note": "Quran ayat series, strict order. Moves forward only after YouTube confirms a scheduled public upload (scripts/record_upload.py).",
+  "published": []
+}

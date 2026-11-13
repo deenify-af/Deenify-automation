@@ -13,15 +13,24 @@ on:
           - "unlisted"
           - "public"
         default: "none"
+      series:
+        description: "Which series to build (manual runs only). Scheduled runs: Hadith at 00:00/12:00 IST, Quran at 06:00/18:00 IST."
+        required: true
+        type: choice
+        options:
+          - "hadith"
+          - "quran"
+        default: "hadith"
   schedule:
     # Every 6 hours: 00:00, 06:00, 12:00 and 18:00 Asia/Kolkata = 18:30, 00:30, 06:30 and 12:30 UTC
+    # 00:00 and 12:00 IST = Hadith; 06:00 and 18:00 IST = Quran ayat (see "Choose series" below)
     - cron: "30 18 * * *"
     - cron: "30 0 * * *"
     - cron: "30 6 * * *"
     - cron: "30 12 * * *"
 
 permissions:
-  contents: write   # needed only to save queue progress (data/publish_state.json)
+  contents: write   # needed only to save queue progress (data/publish_state.json, data/quran_state.json)
 
 concurrency:
   group: deenify-daily-production
@@ -46,21 +55,35 @@ jobs:
           python-version: "3.11"
           cache: pip
 
-      - name: Install FFmpeg
+      - name: Choose series (Hadith 00:00 + 12:00 IST, Quran 06:00 + 18:00 IST)
+        env:
+          MANUAL_SERIES: ${{ inputs.series }}
+        run: |
+          case "${DEENIFY_SCHEDULE_CRON}" in
+            "30 0 * * *"|"30 12 * * *") s=quran ;;
+            "30 18 * * *"|"30 6 * * *") s=hadith ;;
+            *) s="${MANUAL_SERIES:-hadith}" ;;
+          esac
+          echo "DEENIFY_SERIES=$s" >> "$GITHUB_ENV"
+          echo "Series for this run: $s"
+
+      - name: Install FFmpeg and Arabic text shaping
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg
+          sudo apt-get install -y ffmpeg libraqm0 libfribidi0
 
       - name: Install Python dependencies
         run: pip install -r requirements.txt
 
       - name: Cache Piper voice
+        if: env.DEENIFY_SERIES == 'hadith'
         uses: actions/cache@v5
         with:
           path: models/piper
           key: piper-hi_IN-rohan-medium-v1
 
       - name: Download free Piper Hindi voice
+        if: env.DEENIFY_SERIES == 'hadith'
         run: |
           mkdir -p models/piper
           if [ -s models/piper/hi_IN-rohan-medium.onnx ]; then echo "Voice already cached"; exit 0; fi
@@ -68,16 +91,28 @@ jobs:
           curl -fL --retry 3 -o models/piper/hi_IN-rohan-medium.onnx.json https://huggingface.co/rhasspy/piper-voices/resolve/main/hi/hi_IN/rohan/medium/hi_IN-rohan-medium.onnx.json
 
       - name: Check stored translations
+        if: env.DEENIFY_SERIES == 'hadith'
         run: python scripts/validate_translations.py
 
       - name: Pick the next Hadith in order
+        if: env.DEENIFY_SERIES == 'hadith'
         run: python scripts/prepare.py
 
       - name: Build script from stored wording (stops if none is stored)
+        if: env.DEENIFY_SERIES == 'hadith'
         run: python scripts/generate_scripts.py
 
       - name: Hindi narration (Piper)
+        if: env.DEENIFY_SERIES == 'hadith'
         run: python scripts/narrate.py
+
+      - name: "Quran: pick the next ayah in order and build its script"
+        if: env.DEENIFY_SERIES == 'quran'
+        run: python scripts/quran_script.py
+
+      - name: "Quran: Qari recitation + Urdu voice"
+        if: env.DEENIFY_SERIES == 'quran'
+        run: python scripts/quran_narrate.py
 
       - name: Render cinematic Short
         run: python scripts/render_cinematic.py
@@ -92,16 +127,16 @@ jobs:
         if: env.DEENIFY_PRIVACY == 'public'
         run: |
           python scripts/record_upload.py
-          if git diff --quiet data/publish_state.json; then exit 0; fi
+          if git diff --quiet data/publish_state.json data/quran_state.json; then exit 0; fi
           git config user.name "deenify-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/publish_state.json
+          git add data/publish_state.json data/quran_state.json
           git commit -m "Record published $(python -c 'import json;print(json.load(open("output/upload_result.json"))["content_id"])')"
           for i in 1 2 3; do
             git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0
             sleep 5
           done
-          echo "::error::Upload succeeded but progress could not be saved. Fix data/publish_state.json before the next run."
+          echo "::error::Upload succeeded but progress could not be saved. Fix data/publish_state.json / data/quran_state.json before the next run."
           exit 1
 
       - name: Check Instagram connection (manual build-only runs; posts nothing)

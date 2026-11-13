@@ -11,6 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from deenify_queue import POSTABLE_PUBLICLY, load_state, wording_for  # noqa: E402
+import quran_queue  # noqa: E402
 
 from google.oauth2.credentials import Credentials  # noqa: E402
 from googleapiclient.discovery import build  # noqa: E402
@@ -30,12 +31,19 @@ def main():
     cid = item["content_id"]
 
     status = item.get("translation_status")
-    stored = wording_for(cid)
-    if status not in POSTABLE_PUBLICLY or stored is None or stored[2] != status \
-            or stored[0] != item["hindi_devanagari"]:
-        raise RuntimeError(f"Upload blocked: {cid} wording does not match the repository ({status!r}).")
+    quran = item.get("series") == "quran"
+    if quran:
+        if status != quran_queue.TRANSLATION_STATUS or not quran_queue.matches_repository(item):
+            raise RuntimeError(f"Upload blocked: {cid} Arabic/translation does not match data/quran ({status!r}).")
+        published = quran_queue.load_state()["published"]
+    else:
+        stored = wording_for(cid)
+        if status not in POSTABLE_PUBLICLY or stored is None or stored[2] != status \
+                or stored[0] != item["hindi_devanagari"]:
+            raise RuntimeError(f"Upload blocked: {cid} wording does not match the repository ({status!r}).")
+        published = load_state()["published"]
     held = False
-    if privacy == "public" and any(p["content_id"] == cid for p in load_state()["published"]):
+    if privacy == "public" and any(p["content_id"] == cid for p in published):
         raise RuntimeError(f"Upload blocked: {cid} is already recorded as published.")
 
     video_path = Path(item["final_video"])
@@ -51,7 +59,7 @@ def main():
         "snippet": {
             "title": item["youtube_title"][:100],
             "description": item["youtube_description"],
-            "tags": ["Hadith", "Sahih al-Bukhari", "Islamic Reminder", "DEENIFY"],
+            "tags": item.get("youtube_tags") or ["Hadith", "Sahih al-Bukhari", "Islamic Reminder", "DEENIFY"],
             "categoryId": "27",
         },
         "status": {"privacyStatus": privacy, "selfDeclaredMadeForKids": False},
@@ -64,9 +72,12 @@ def main():
     if not video_id:
         raise RuntimeError("YouTube did not return a video id; upload not confirmed.")
     url = f"https://www.youtube.com/watch?v={video_id}"
+    position = ({"series": "quran", "surah": item["surah"], "ayah": item["ayah"], "part": item["part"],
+                 "total_parts": item["total_parts"]} if quran else
+                {"series": "hadith", "hadith_number": item["hadith_number"], "episode": item["episode"],
+                 "total_episodes": item["total_episodes"]})
     (OUT / "upload_result.json").write_text(json.dumps({
-        "content_id": cid, "hadith_number": item["hadith_number"], "episode": item["episode"],
-        "total_episodes": item["total_episodes"], "video_id": video_id, "url": url,
+        "content_id": cid, **position, "video_id": video_id, "url": url,
         "privacy": got_privacy, "held_for_review": held, "translation_status": status, "slot": item.get("slot"),
         "skipped_no_text": item.get("skipped_no_text", []),
     }, indent=2), encoding="utf-8")

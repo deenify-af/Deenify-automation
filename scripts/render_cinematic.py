@@ -226,11 +226,82 @@ class CaptionPainter:
         return img
 
 
+# ---------------------------------------------------------------- Quran Arabic text
+def quran_font(size):
+    """KFGQPC Uthmanic Hafs (Madinah Mushaf) font, loaded from the quran-text package (not committed)."""
+    from PIL import features
+    import quran_text_data
+    if not features.check("raqm"):
+        raise RuntimeError("Pillow has no Raqm text shaping; Arabic would render wrongly. Install libraqm/libfribidi.")
+    path = Path(quran_text_data.__file__).parent / "UthmanicHafs-v-3.0.ttf"
+    return ImageFont.truetype(str(path), size, layout_engine=ImageFont.Layout.RAQM)
+
+
+class ArabicPager:
+    """Lays the ayah out in right-to-left lines and splits it into pages shown in turn over a time span."""
+
+    def __init__(self, text, size, max_lines, panel_alpha):
+        self.font = quran_font(size)
+        self.line_h = int(size * 1.75)
+        self.panel_alpha = panel_alpha
+        words = text.replace("\u2009", " ").split()
+        lines, cur = [], []
+        for w in words:
+            trial = " ".join(cur + [w])
+            box = self.font.getbbox(trial, direction="rtl", stroke_width=2)
+            if cur and box[2] - box[0] > 900:
+                lines.append(" ".join(cur))
+                cur = []
+            cur.append(w)
+        if cur:
+            lines.append(" ".join(cur))
+        n = -(-len(lines) // max_lines)                       # pages, lines spread evenly
+        per = -(-len(lines) // n)
+        self.pages = [lines[i:i + per] for i in range(0, len(lines), per)]
+        sizes = [sum(len(x) for x in p) for p in self.pages]
+        total = sum(sizes)
+        self.cum = [sum(sizes[:i]) / total for i in range(len(sizes) + 1)]
+        self.cache = {}
+
+    def image(self, idx):
+        if idx not in self.cache:
+            page = self.pages[idx]
+            h = self.line_h * len(page) + 60
+            img = Image.new("RGBA", (W, h), (0, 0, 0, 0))
+            d = ImageDraw.Draw(img)
+            d.rounded_rectangle((40, 0, W - 40, h), radius=36, fill=(6, 14, 14, self.panel_alpha))
+            for i, line in enumerate(page):
+                d.text((W // 2, 30 + self.line_h * i + self.line_h // 2), line, font=self.font, fill=(250, 238, 205),
+                       anchor="mm", direction="rtl", stroke_width=2, stroke_fill=(20, 20, 20))
+            self.cache[idx] = img
+        return self.cache[idx]
+
+    def at(self, t, start, end):
+        """(image, alpha) for time t within [start, end], or None outside it."""
+        if not (start - 0.1 <= t <= end + 0.3) or end <= start:
+            return None
+        frac = (t - start) / (end - start)
+        idx = max(0, min(len(self.pages) - 1, next((i for i in range(len(self.pages)) if frac < self.cum[i + 1]), len(self.pages) - 1)))
+        page_start = start + self.cum[idx] * (end - start)
+        alpha = ease((t - page_start + 0.05) / 0.35) * (1 - ease((t - end) / 0.3))
+        return self.image(idx), alpha
+
+
+def paste_faded(frame, img, x, y, alpha):
+    if alpha <= 0:
+        return
+    if alpha < 0.999:
+        img = img.copy()
+        img.putalpha(img.getchannel("A").point(lambda v: int(v * alpha)))
+    frame.alpha_composite(img, dest=(x, y))
+
+
 # ---------------------------------------------------------------- main
 def main():
     item = json.loads((OUT / "daily_scripts.json").read_text(encoding="utf-8"))[0]
     tl = json.loads((OUT / "timeline.json").read_text(encoding="utf-8"))
-    number = int(item["hadith_number"])
+    quran = item.get("series") == "quran"
+    number = int(item["surah"] if quran else item["hadith_number"])
     theme = THEMES[number % len(THEMES)]
     rnd = random.Random(number)
 
@@ -252,6 +323,18 @@ def main():
     f_title, f_sub = font("Cinzel-VF.ttf", 120, 700), font("Poppins-SemiBold.ttf", 40)
     f_note = font("Poppins-SemiBold.ttf", 24)
     topic = (item.get("topic") or "").strip()
+    tagline = "QURAN · AYAT BA AYAT" if quran else "EVERY HADITH. A TIMELESS REMINDER."
+    if quran:
+        title_big = f"AYAT {item['ayah']}"
+        title_lines = [f"Surah {item['surah_name']}", item["surah_meaning"]]
+        segs = tl["segments"]
+        rec = next((x for x in segs if x["kind"] == "recitation"), None)
+        mean = [x for x in segs if x["kind"] in ("label", "meaning")]
+        big_ar = ArabicPager(item["arabic"], 74, 6, 120) if rec else None
+        small_ar = ArabicPager(item["arabic"], 50, 4, 150) if mean else None
+    else:
+        title_big = f"HADITH {number}"
+        title_lines = ["Sahih al-Bukhari"] + ([topic[:38]] if topic else [])
 
     duration = tl["duration"]
     frames = int(duration * FPS)
@@ -305,7 +388,7 @@ def main():
 
         # brand header
         d.text((W // 2, 120), "DEENIFY", font=f_brand, fill=GOLD, anchor="mm")
-        d.text((W // 2, 178), "EVERY HADITH. A TIMELESS REMINDER.", font=f_tag, fill=IVORY, anchor="mm")
+        d.text((W // 2, 178), tagline, font=f_tag, fill=IVORY, anchor="mm")
         if item.get("episode_label"):
             bw = d.textlength(item["episode_label"].upper(), font=f_badge) + 70
             d.rounded_rectangle((W / 2 - bw / 2, 230, W / 2 + bw / 2, 296), radius=33, fill=GOLD)
@@ -318,12 +401,24 @@ def main():
             td = ImageDraw.Draw(title)
             s = 0.92 + 0.08 * ease(t / 0.8)
             ft = font("Cinzel-VF.ttf", int(120 * s), 700)
-            td.text((W // 2, 120), f"HADITH {number}", font=ft, fill=GOLD, anchor="mm", stroke_width=3, stroke_fill=MIDNIGHT)
-            td.text((W // 2, 245), "Sahih al-Bukhari", font=f_sub, fill=IVORY, anchor="mm")
-            if topic:
-                td.text((W // 2, 315), topic[:38], font=f_sub, fill=IVORY, anchor="mm")
+            td.text((W // 2, 120), title_big, font=ft, fill=GOLD, anchor="mm", stroke_width=3, stroke_fill=MIDNIGHT)
+            for li, line in enumerate(title_lines):
+                td.text((W // 2, 245 + 70 * li), line[:38], font=f_sub, fill=IVORY, anchor="mm")
             title.putalpha(title.getchannel("A").point(lambda v: int(v * k * ease(t / 0.4))))
             frame.alpha_composite(title, dest=(0, 560))
+
+        # Quran: the ayah in Arabic, large during the recitation, smaller above the captions during the meaning
+        if quran:
+            if big_ar:
+                shown = big_ar.at(t, rec["start"], rec["end"])
+                if shown:
+                    img, a = shown
+                    paste_faded(frame, img, 0, 1000 - img.height // 2, a)
+            if small_ar:
+                shown = small_ar.at(t, mean[0]["start"], mean[-1]["end"])
+                if shown:
+                    img, a = shown
+                    paste_faded(frame, img, 0, 430, a)
 
         # word-by-word captions
         for c in caps:

@@ -47,6 +47,8 @@ def find_ig_user(token):
 
 
 def caption(item):
+    if item.get("instagram_caption"):
+        return item["instagram_caption"][:2150]
     total = item.get("total_episodes", 1)
     part = f" · Hissa {item['episode']}/{total}" if total > 1 else ""
     lines = [

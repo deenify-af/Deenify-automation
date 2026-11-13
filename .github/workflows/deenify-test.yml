@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       start:
-        description: "Test from Hadith:episode (e.g. 3:1). Blank = the saved next position."
-        required: false
-        default: ""
+        description: "What to build: hadith:N:episode (e.g. hadith:3:1) or quran:surah:ayah[:part] (e.g. quran:2:255)."
+        required: true
+        default: "quran:1:1"
 
 permissions:
   contents: read
@@ -22,37 +22,56 @@ jobs:
       fail-fast: false
       matrix:
         # Hadith 1 = owner wording; 3:4 = story episode; 13 = single short Hadith.
-        start: ${{ github.event_name == 'workflow_dispatch' && fromJSON(format('["{0}"]', inputs.start)) || fromJSON('["1:1","3:4","13:1"]') }}
+        # Quran 1:1 = first ayah; 2:255 = Ayat al-Kursi; 2:282 = longest ayah, two parts.
+        start: ${{ github.event_name == 'workflow_dispatch' && fromJSON(format('["{0}"]', inputs.start)) || fromJSON('["hadith:1:1","hadith:3:4","hadith:13:1","quran:1:1","quran:2:255","quran:2:282:1","quran:2:282:2"]') }}
     env:
-      DEENIFY_START_OVERRIDE: ${{ matrix.start }}
       DEENIFY_MANUAL_SLOT: test
     steps:
+      - name: Choose series and start position
+        env:
+          START: ${{ matrix.start }}
+        run: |
+          series="${START%%:*}"; pos="${START#*:}"
+          if [ "$series" != "hadith" ] && [ "$series" != "quran" ]; then series=hadith; pos="$START"; fi
+          echo "DEENIFY_SERIES=$series" >> "$GITHUB_ENV"
+          echo "DEENIFY_START_OVERRIDE=$pos" >> "$GITHUB_ENV"
+          echo "Building $series from $pos"
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
           cache: pip
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg libraqm0 libfribidi0
       - run: pip install -r requirements.txt
       - name: Cache Piper voice
+        if: env.DEENIFY_SERIES == 'hadith'
         uses: actions/cache@v5
         with:
           path: models/piper
           key: piper-hi_IN-rohan-medium-v1
 
       - name: Download free Piper Hindi voice
+        if: env.DEENIFY_SERIES == 'hadith'
         run: |
           mkdir -p models/piper
           if [ -s models/piper/hi_IN-rohan-medium.onnx ]; then echo "Voice already cached"; exit 0; fi
           curl -fL --retry 3 -o models/piper/hi_IN-rohan-medium.onnx https://huggingface.co/rhasspy/piper-voices/resolve/main/hi/hi_IN/rohan/medium/hi_IN-rohan-medium.onnx
           curl -fL --retry 3 -o models/piper/hi_IN-rohan-medium.onnx.json https://huggingface.co/rhasspy/piper-voices/resolve/main/hi/hi_IN/rohan/medium/hi_IN-rohan-medium.onnx.json
-      - run: python scripts/validate_translations.py
-      - run: python scripts/prepare.py
-      - run: python scripts/generate_scripts.py
-      - run: python scripts/narrate.py
+      - if: env.DEENIFY_SERIES == 'hadith'
+        run: python scripts/validate_translations.py
+      - if: env.DEENIFY_SERIES == 'hadith'
+        run: python scripts/prepare.py
+      - if: env.DEENIFY_SERIES == 'hadith'
+        run: python scripts/generate_scripts.py
+      - if: env.DEENIFY_SERIES == 'hadith'
+        run: python scripts/narrate.py
+      - if: env.DEENIFY_SERIES == 'quran'
+        run: python scripts/quran_script.py
+      - if: env.DEENIFY_SERIES == 'quran'
+        run: python scripts/quran_narrate.py
       - run: python scripts/render_cinematic.py
       - name: Show the script that would be posted
-        run: python -c "import json;d=json.load(open('output/daily_scripts.json'))[0];[print(k+':',d[k]) for k in ('content_id','translation_status','roman_hinglish_text','youtube_title')]"
+        run: python -c "import json;d=json.load(open('output/daily_scripts.json'))[0];[print(k+':',d.get(k)) for k in ('content_id','translation_status','roman_hinglish_text','roman_urdu','youtube_title')]"
       - uses: actions/upload-artifact@v6
         if: always()
         with:
