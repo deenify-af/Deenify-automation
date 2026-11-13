@@ -47,6 +47,9 @@ jobs:
           sudo apt-get install -y ffmpeg libraqm0 libfribidi0
       - run: pip install -r requirements.txt
 
+      - name: Check the Quran text is the verified version
+        run: python scripts/verify_quran_text.py
+
       - name: Pick the next surah in order
         run: python scripts/surah_script.py
 
