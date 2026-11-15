@@ -1,6 +1,6 @@
 {
   "next_hadith": 3,
-  "next_episode": 7,
+  "next_episode": 8,
   "note": "Strict order. Moves forward only after YouTube confirms a scheduled public upload (scripts/record_upload.py). Restarted at Hadith 1 on 13 Nov 2026 with the cinematic style; earlier uploads were deleted by the owner.",
   "published": [
     {
@@ -74,6 +74,14 @@
       "privacy": "public",
       "translation_status": "AI_TRANSLATION_CLAUDE_NOT_SCHOLAR_VERIFIED",
       "at": "2026-11-15T07:38:18+00:00"
+    },
+    {
+      "content_id": "bukhari-3-ep7of8",
+      "url": "https://www.youtube.com/watch?v=Sc0LUmYONOg",
+      "slot": "18:00",
+      "privacy": "public",
+      "translation_status": "AI_TRANSLATION_CLAUDE_NOT_SCHOLAR_VERIFIED",
+      "at": "2026-11-15T13:30:30+00:00"
     }
   ],
   "passed_over_no_text": [],
