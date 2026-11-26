@@ -1,5 +1,5 @@
 {
-  "next_surah": 3,
+  "next_surah": 4,
   "note": "Weekly full-surah videos (Fridays 12:00 IST), strict order 1 to 114. Moves forward only after YouTube confirms the upload is public or scheduled to go public (scripts/record_upload.py).",
   "published": [
     {
@@ -15,6 +15,13 @@
       "privacy": "scheduled",
       "publish_at": "2026-11-20T06:30:00Z",
       "at": "2026-11-19T23:39:37+00:00"
+    },
+    {
+      "content_id": "surah-3",
+      "url": "https://www.youtube.com/watch?v=IxKGxjVpSvw",
+      "privacy": "scheduled",
+      "publish_at": "2026-11-27T06:30:00Z",
+      "at": "2026-11-26T22:21:20+00:00"
     }
   ]
 }
