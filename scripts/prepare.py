@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo
 from deenify_queue import LOW_STOCK_EPISODES, load_approved, load_hadith, load_state, load_translations, upcoming, wording_for
 
 OUT = Path("output")
-SLOT_CRONS = {"30 18 * * *": "00:00", "30 0 * * *": "06:00", "30 6 * * *": "12:00", "30 12 * * *": "18:00"}
+SLOT_CRONS = {"30 18 * * *": "00:00", "30 21 * * *": "03:00", "30 0 * * *": "06:00", "30 3 * * *": "09:00", "30 6 * * *": "12:00", "30 9 * * *": "15:00", "30 12 * * *": "18:00", "30 15 * * *": "21:00"}
 
 
 def main():
