@@ -14,11 +14,15 @@ on:
           - "public"
         default: "none"
   schedule:
-    # Four build checks per day; scheduled public publishing is paused until the content pipeline is verified.
+    # Eight build checks per day (every 3 hours); scheduled public publishing remains paused until reviewed.
     - cron: "30 18 * * *"
+    - cron: "30 21 * * *"
     - cron: "30 0 * * *"
+    - cron: "30 3 * * *"
     - cron: "30 6 * * *"
+    - cron: "30 9 * * *"
     - cron: "30 12 * * *"
+    - cron: "30 15 * * *"
 
 permissions:
   contents: write
