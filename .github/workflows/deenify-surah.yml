@@ -2,8 +2,8 @@ name: DEENIFY Friday Surah
 
 # One complete surah per week, in order 1 to 114, as a landscape YouTube video:
 # each ayah recited (Alafasy), then its Urdu meaning (neural voice) with Hinglish on screen.
-# Built early on Friday morning and uploaded as a scheduled video that YouTube makes public
-# at exactly Friday 12:00 IST. The Hadith Shorts workflow is separate and unchanged.
+# Scheduled public uploads are paused while DEENIFY's audio, translation and video pipeline is audited.
+# Scheduled runs build only; manual test uploads remain available.
 on:
   workflow_dispatch:
     inputs:
@@ -33,7 +33,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 350
     env:
-      DEENIFY_PRIVACY: ${{ github.event_name == 'schedule' && 'scheduled' || inputs.upload }}
+      DEENIFY_PRIVACY: ${{ github.event_name == 'schedule' && 'none' || inputs.upload }}
       DEENIFY_START_OVERRIDE: ${{ github.event_name == 'workflow_dispatch' && inputs.upload != 'scheduled' && inputs.surah || '' }}
     steps:
       - uses: actions/checkout@v6
