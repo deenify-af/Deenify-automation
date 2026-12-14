@@ -58,7 +58,7 @@ def main():
         sys.exit(1)
     hindi, roman, status = wording
     if status == AI_STORED:
-        note = ("AI translation (Claude) from the English text of the source. It is NOT a scholar-verified "
+        note = ("AI translation from the English text of the source. It is NOT a scholar-verified "
                 "translation and may contain errors. Refer to the original source.")
         screen_note = "AI anuvaad · scholar-verified nahi"
     else:
