@@ -14,14 +14,14 @@ on:
           - "public"
         default: "none"
   schedule:
-    # Every 6 hours: 00:00, 06:00, 12:00 and 18:00 Asia/Kolkata = 18:30, 00:30, 06:30 and 12:30 UTC
+    # Four build checks per day; scheduled public publishing is paused until the content pipeline is verified.
     - cron: "30 18 * * *"
     - cron: "30 0 * * *"
     - cron: "30 6 * * *"
     - cron: "30 12 * * *"
 
 permissions:
-  contents: write   # needed only to save queue progress (data/publish_state.json)
+  contents: write
 
 concurrency:
   group: deenify-daily-production
@@ -34,8 +34,8 @@ jobs:
     env:
       DEENIFY_SCHEDULE_CRON: ${{ github.event.schedule }}
       DEENIFY_MANUAL_SLOT: manual
-      # Scheduled runs post publicly. Manual runs use the chosen option.
-      DEENIFY_PRIVACY: ${{ github.event_name == 'schedule' && 'public' || inputs.upload }}
+      # Scheduled runs build only. Manual runs use the explicitly selected upload option.
+      DEENIFY_PRIVACY: ${{ github.event_name == 'schedule' && 'none' || inputs.upload }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -114,7 +114,7 @@ jobs:
 
       - name: Post to Instagram Reels (skips until DEENIFY_INSTAGRAM_TOKEN is set)
         if: env.DEENIFY_PRIVACY == 'public'
-        continue-on-error: true   # an Instagram problem must never stop YouTube posting
+        continue-on-error: true
         env:
           DEENIFY_INSTAGRAM_TOKEN: ${{ secrets.DEENIFY_INSTAGRAM_TOKEN }}
           DEENIFY_INSTAGRAM_USER_ID: ${{ vars.DEENIFY_INSTAGRAM_USER_ID }}
