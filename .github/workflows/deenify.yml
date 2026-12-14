@@ -14,7 +14,7 @@ on:
           - "public"
         default: "none"
   schedule:
-    # Eight public YouTube uploads per day (every 3 hours); scheduled Instagram posting stays off.
+    # Eight public YouTube uploads and Instagram Reels per day (every 3 hours).
     - cron: "30 18 * * *"
     - cron: "30 21 * * *"
     - cron: "30 0 * * *"
