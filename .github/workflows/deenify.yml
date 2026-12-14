@@ -14,7 +14,7 @@ on:
           - "public"
         default: "none"
   schedule:
-    # Eight build checks per day (every 3 hours); scheduled public publishing remains paused until reviewed.
+    # Eight public YouTube uploads per day (every 3 hours); scheduled Instagram posting stays off.
     - cron: "30 18 * * *"
     - cron: "30 21 * * *"
     - cron: "30 0 * * *"
