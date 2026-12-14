@@ -117,7 +117,7 @@ jobs:
         run: python scripts/upload_instagram.py --check
 
       - name: Post to Instagram Reels (skips until DEENIFY_INSTAGRAM_TOKEN is set)
-        if: env.DEENIFY_PRIVACY == 'public' && github.event_name != 'schedule'
+        if: env.DEENIFY_PRIVACY == 'public'
         continue-on-error: true
         env:
           DEENIFY_INSTAGRAM_TOKEN: ${{ secrets.DEENIFY_INSTAGRAM_TOKEN }}
