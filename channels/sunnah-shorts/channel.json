@@ -1,0 +1,22 @@
+{
+  "slug": "sunnah-shorts",
+  "display_name": "Deenify Sunnah",
+  "status": "draft_prayer_details_needed",
+  "youtube_channel_id": "UCxJi4l16vmEpSBJmlfwLCTg",
+  "posts_per_day": 5,
+  "target_short_count": 10000,
+  "target_days_at_five_per_day": 2000,
+  "timezone": "Asia/Kolkata",
+  "prayer_slots": ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"],
+  "prayer_location": null,
+  "prayer_time_method": null,
+  "topics": [
+    "Sunnah practices in everyday life",
+    "Prophet Muhammad's guidance for ethical business",
+    "practical lessons from the Seerah and authentic Sunnah"
+  ],
+  "language_style": "Hindi narration with Roman Hinglish captions",
+  "youtube_uploads_enabled": false,
+  "content_queue_ready": false,
+  "youtube_oauth_secret_name": "SUNNAH_CHANNEL_YOUTUBE_TOKEN_JSON"
+}
