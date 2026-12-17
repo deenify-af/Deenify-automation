@@ -4,14 +4,15 @@ This is a separate 10,000-Short series for the existing Deenify Sunnah channel.
 
 - Channel ID: `UCxJi4l16vmEpSBJmlfwLCTg`
 - Target: 10,000 Shorts, five per day, over 2,000 days.
-- Intended slots: Fajr, Dhuhr, Asr, Maghrib, and Isha.
+- Calendar: `calendar.csv` contains 10,000 planned slots (2,000 days × five prayer names).
+- Intended slots: Fajr, Dhuhr, Asr, Maghrib, and Isha. Exact times vary daily.
 - Topics: daily Sunnah, ethical business guidance, and practical lessons from the Prophet Muhammad's life and authentic Sunnah.
 - Target style: Hindi narration and Roman Hinglish captions.
 - Uploading is disabled.
 
 ## Required before scheduling
 
-Prayer times depend on the channel's intended city/location and the trusted local schedule or calculation method. Set those values before creating an exact release schedule. Confirm reliable source references and review the scripts; do not present disputed or weak reports as authenticated Sunnah.
+Prayer times depend on the selected local mosque timetable or calculation method. Mumbai is set as the location; confirm the prayer-time source/method before creating an exact release schedule. Confirm reliable source references and review the scripts; do not present disputed or weak reports as authenticated Sunnah.
 
 Use a separate OAuth token, queue, and published-state file. Do not reuse DEENIFY's credentials or progress. Add the token in GitHub Actions as `SUNNAH_CHANNEL_YOUTUBE_TOKEN_JSON`; never commit it.
 
