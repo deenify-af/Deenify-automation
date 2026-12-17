@@ -1,0 +1,15 @@
+{
+  "slug": "general-shorts",
+  "display_name": "",
+  "status": "draft",
+  "posts_per_day": 6,
+  "target_days": 1000,
+  "timezone": "Asia/Kolkata",
+  "preferred_slots_local": ["00:00", "04:00", "08:00", "12:00", "16:00", "20:00"],
+  "topics": [
+    "Islamic reminders and Quran reflections",
+    "daily habits and personal growth",
+    "halal business ideas and practical lessons"
+  ],
+  "youtube_uploads_enabled": false
+}
