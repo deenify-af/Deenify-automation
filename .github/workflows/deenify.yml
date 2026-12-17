@@ -125,7 +125,7 @@ jobs:
         run: python scripts/upload_instagram.py
 
       - name: Save production record
-        if: always()
+        if: always() && github.event_name == 'workflow_dispatch' && inputs.upload == 'none'
         uses: actions/upload-artifact@v6
         with:
           name: deenify-run-${{ github.run_number }}
