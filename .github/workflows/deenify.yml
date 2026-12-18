@@ -131,6 +131,7 @@ jobs:
           exit 1
 
       - name: Check Instagram connection (manual build-only runs; posts nothing)
+        id: instagram_check
         if: github.event_name == 'workflow_dispatch' && inputs.upload == 'none'
         continue-on-error: true
         env:
@@ -138,7 +139,14 @@ jobs:
           DEENIFY_INSTAGRAM_USER_ID: ${{ vars.DEENIFY_INSTAGRAM_USER_ID }}
         run: python scripts/upload_instagram.py --check
 
-      - name: Post to Instagram Reels (skips until DEENIFY_INSTAGRAM_TOKEN is set)
+      - name: Report Instagram connection-check failure
+        if: always() && steps.instagram_check.outcome == 'failure'
+        run: |
+          echo "::warning title=Instagram connection needs attention::The build-only run did not post; Meta denied the account check. Restore Meta developer-account access before Instagram can publish."
+          echo "### Instagram connection needs attention" >> "$GITHUB_STEP_SUMMARY"
+          echo "This build-only run did not post. Meta denied the account check; restore Meta developer-account access before Instagram can publish." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Post to Instagram Reels (requires valid Meta API access)
         id: instagram_reels
         if: env.DEENIFY_PRIVACY == 'public'
         continue-on-error: true
