@@ -14,7 +14,7 @@ on:
           - "public"
         default: "none"
   schedule:
-    # Eight public YouTube uploads and Instagram Reels per day (every 3 hours).
+    # Eight public YouTube uploads per day (every 3 hours).
     - cron: "30 18 * * *"
     - cron: "30 21 * * *"
     - cron: "30 0 * * *"
@@ -129,38 +129,6 @@ jobs:
           done
           echo "::error::Upload succeeded but progress could not be saved. Fix data/publish_state.json before the next run."
           exit 1
-
-      - name: Check Instagram connection (manual build-only runs; posts nothing)
-        id: instagram_check
-        if: github.event_name == 'workflow_dispatch' && inputs.upload == 'none'
-        continue-on-error: true
-        env:
-          DEENIFY_INSTAGRAM_TOKEN: ${{ secrets.DEENIFY_INSTAGRAM_TOKEN }}
-          DEENIFY_INSTAGRAM_USER_ID: ${{ vars.DEENIFY_INSTAGRAM_USER_ID }}
-        run: python scripts/upload_instagram.py --check
-
-      - name: Report Instagram connection-check failure
-        if: always() && steps.instagram_check.outcome == 'failure'
-        run: |
-          echo "::warning title=Instagram connection needs attention::The build-only run did not post; Meta denied the account check. Restore Meta developer-account access before Instagram can publish."
-          echo "### Instagram connection needs attention" >> "$GITHUB_STEP_SUMMARY"
-          echo "This build-only run did not post. Meta denied the account check; restore Meta developer-account access before Instagram can publish." >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Post to Instagram Reels (requires valid Meta API access)
-        id: instagram_reels
-        if: env.DEENIFY_PRIVACY == 'public'
-        continue-on-error: true
-        env:
-          DEENIFY_INSTAGRAM_TOKEN: ${{ secrets.DEENIFY_INSTAGRAM_TOKEN }}
-          DEENIFY_INSTAGRAM_USER_ID: ${{ vars.DEENIFY_INSTAGRAM_USER_ID }}
-        run: python scripts/upload_instagram.py
-
-      - name: Report Instagram publishing failure
-        if: always() && steps.instagram_reels.outcome == 'failure'
-        run: |
-          echo "::warning title=Instagram publishing needs attention::YouTube was uploaded successfully, but Instagram rejected the Reel. Check Meta developer-account access and refresh the Instagram token after Meta restores access."
-          echo "### Instagram publishing needs attention" >> "$GITHUB_STEP_SUMMARY"
-          echo "YouTube upload succeeded. Meta rejected the Instagram Reel; see the Instagram step logs and restore Meta API access before the next scheduled attempt." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Save production record
         if: always() && github.event_name == 'workflow_dispatch' && inputs.upload == 'none'
