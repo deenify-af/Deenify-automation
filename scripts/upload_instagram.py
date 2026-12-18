@@ -125,5 +125,6 @@ if __name__ == "__main__":
     try:
         main()
     except Exception as exc:  # report clearly; the workflow marks this step continue-on-error
-        print(f"::error title=Instagram post failed::{exc}")
+        action = "Instagram connection check failed" if "--check" in sys.argv else "Instagram post failed"
+        print(f"::error title={action}::{exc}")
         sys.exit(1)
