@@ -21,8 +21,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Hadith 1 = owner wording; 3:4 = story episode; 13 = single short Hadith.
-        start: ${{ github.event_name == 'workflow_dispatch' && fromJSON(format('["{0}"]', inputs.start)) || fromJSON('["1:1","3:4","13:1"]') }}
+        # Also builds the next queue item (41:1) to verify the recovery translation.
+        start: ${{ github.event_name == 'workflow_dispatch' && fromJSON(format('["{0}"]', inputs.start)) || fromJSON('["1:1","3:4","13:1","41:1"]') }}
     env:
       DEENIFY_START_OVERRIDE: ${{ matrix.start }}
       DEENIFY_MANUAL_SLOT: test
