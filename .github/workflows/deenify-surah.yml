@@ -1,9 +1,7 @@
 name: DEENIFY Friday Surah
 
-# One complete surah per week, in order 1 to 114, as a landscape YouTube video:
-# each ayah recited (Alafasy), then its Urdu meaning (neural voice) with Hinglish on screen.
-# Scheduled public uploads are paused while DEENIFY's audio, translation and video pipeline is audited.
-# Scheduled runs build only; manual test uploads remain available.
+# One complete surah per week, in order 1 to 114, as a landscape YouTube video.
+# Scheduled runs upload privately and schedule public release for Friday 12:00 IST.
 on:
   workflow_dispatch:
     inputs:
@@ -18,11 +16,11 @@ on:
         required: false
         default: ""
   schedule:
-    - cron: "30 20 * * 4"   # Friday 02:00 IST: main build
-    - cron: "30 0 * * 5"    # Friday 06:00 IST: backup, does nothing if this week's surah is already scheduled
+    - cron: "30 20 * * 4"   # Friday 02:00 IST: main build and schedule
+    - cron: "30 0 * * 5"    # Friday 06:00 IST: backup, skips if already scheduled
 
 permissions:
-  contents: write   # only to save progress (data/quran_state.json)
+  contents: write
 
 concurrency:
   group: deenify-friday-surah
@@ -33,7 +31,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 350
     env:
-      DEENIFY_PRIVACY: ${{ github.event_name == 'schedule' && 'none' || inputs.upload }}
+      DEENIFY_PRIVACY: ${{ github.event_name == 'schedule' && 'scheduled' || inputs.upload }}
       DEENIFY_START_OVERRIDE: ${{ github.event_name == 'workflow_dispatch' && inputs.upload != 'scheduled' && inputs.surah || '' }}
     steps:
       - uses: actions/checkout@v6
@@ -83,9 +81,10 @@ jobs:
           echo "::error::Upload succeeded but progress could not be saved. Fix data/quran_state.json before next Friday."
           exit 1
 
-      - name: Keep the video for review (build-only runs)
-        if: always() && env.DEENIFY_PRIVACY == 'none'
+      - name: Keep the video for review (manual build-only runs)
+        if: always() && github.event_name == 'workflow_dispatch' && env.DEENIFY_PRIVACY == 'none'
         uses: actions/upload-artifact@v6
+        continue-on-error: true
         with:
           name: surah-video-${{ github.run_number }}
           path: |
@@ -93,9 +92,10 @@ jobs:
             output/daily_scripts.json
           retention-days: 7
 
-      - name: Save production record
-        if: always()
+      - name: Save production record (manual build-only runs)
+        if: always() && github.event_name == 'workflow_dispatch' && env.DEENIFY_PRIVACY == 'none'
         uses: actions/upload-artifact@v6
+        continue-on-error: true
         with:
           name: surah-record-${{ github.run_number }}
           path: |
@@ -104,4 +104,4 @@ jobs:
             output/upload_result.json
             output/final_videos/*.jpg
           if-no-files-found: warn
-          retention-days: 30
+          retention-days: 7

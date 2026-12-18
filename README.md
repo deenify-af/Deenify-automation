@@ -2,7 +2,7 @@
 
 **Every Hadith. A Timeless Reminder.**
 
-Fully automatic cinematic YouTube Shorts and Instagram Reels from Sahih al-Bukhari, four a day, every 6 hours at **00:00, 06:00, 12:00 and 18:00 India time**, running in GitHub Actions (no laptop, no paid services).
+Fully automatic cinematic YouTube Shorts and Instagram Reels from Sahih al-Bukhari, eight a day, every 3 hours at **00:00, 03:00, 06:00, 09:00, 12:00, 15:00, 18:00 and 21:00 India time**, running in GitHub Actions.
 
 ## How it works
 
@@ -32,15 +32,15 @@ Every **Friday at 12:00 India time**, one complete surah goes up as a landscape 
 
 | Workflow | When | Uploads? |
 |---|---|---|
-| DEENIFY Daily Shorts | Every 6 hours, or by hand | Scheduled: public. By hand: choose none / private / unlisted / public. |
+| DEENIFY Daily Shorts | Every 3 hours (8/day), or by hand | Scheduled: public. By hand: choose none / private / unlisted / public. |
 | DEENIFY Friday Surah | Fridays 02:00 IST (backup 06:00), or by hand | Scheduled: public at Friday 12:00 IST. By hand: none / private / unlisted / scheduled. |
 | DEENIFY Test Build (no upload) | Every pull request, or by hand | Never. Download the built Shorts from the run's artifacts. |
 
 ## Keeping it running for years
 
-- **Translations:** a weekly scheduled Claude task (Mondays) tops `data/translations/` up to about 30 days of stock and validates it, with no reminders needed.
+- **Translations:** GitHub Actions does not generate translations. Add stored wording with `scripts/translation_batch.py` and pass `scripts/validate_translations.py` before uploads can continue. The workflow safely stops when the next Hadith has no stored wording.
 - **YouTube login:** the Google Cloud OAuth app must be **In production** (not *Testing*), or Google expires the upload permission after 7 days.
-- **Actions minutes:** each run takes a few minutes, well inside the free 2,000 minutes per month for private repos.
+- **Actions artifacts:** output artifacts are kept for 7 days to reduce storage use. Old artifacts may still need to be cleared manually before uploads can be restored.
 - **Versions:** Python packages are pinned in `requirements.txt`, and the voice model is cached between runs.
 
 ## One-time setup

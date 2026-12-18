@@ -1,0 +1,21 @@
+{
+  "slug": "general-shorts",
+  "display_name": "Deenify Learnings",
+  "status": "channel_created_setup_pending",
+  "youtube_channel_id": "UCVC94KMRrcPaIqwNXu8WCmw",
+  "youtube_handle": "@DeenifyLearnings",
+  "youtube_url": "https://www.youtube.com/@DeenifyLearnings",
+  "posts_per_day": 6,
+  "target_days": 1000,
+  "target_short_count": 6000,
+  "timezone": "Asia/Kolkata",
+  "preferred_slots_local": ["00:00", "04:00", "08:00", "12:00", "16:00", "20:00"],
+  "topics": [
+    "Islamic reminders and Quran reflections",
+    "daily habits and personal growth",
+    "halal business ideas and practical lessons"
+  ],
+  "youtube_uploads_enabled": false,
+  "content_queue_ready": false,
+  "youtube_oauth_secret_name": "GENERAL_CHANNEL_YOUTUBE_TOKEN_JSON"
+}
