@@ -38,7 +38,7 @@ jobs:
     env:
       DEENIFY_SCHEDULE_CRON: ${{ github.event.schedule }}
       DEENIFY_MANUAL_SLOT: manual
-      # Scheduled runs build only. Manual runs use the explicitly selected upload option.
+      # Scheduled runs publish publicly; manual runs follow the selected upload option.
       DEENIFY_PRIVACY: ${{ github.event_name == 'schedule' && 'public' || inputs.upload }}
     steps:
       - name: Checkout
@@ -71,13 +71,35 @@ jobs:
           curl -fL --retry 3 -o models/kokoro/kokoro-v1.0.onnx https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx
           curl -fL --retry 3 -o models/kokoro/voices-v1.0.bin https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin
 
-      - name: Check stored translations
-        run: python scripts/validate_translations.py
-
       - name: Pick the next Hadith in order
         run: python scripts/prepare.py
 
-      - name: Build script from stored wording (stops if none is stored)
+      - name: Translate the next episode if wording is missing
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python scripts/translate_missing.py
+
+      - name: Validate all stored translations
+        run: python scripts/validate_translations.py
+
+      - name: Save any generated translation
+        run: |
+          if [ -z "$(git status --porcelain -- data/translations)" ]; then
+            echo "No generated translation to save."
+            exit 0
+          fi
+          git config user.name "deenify-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/translations
+          git commit -m "Save validated Gemini translation"
+          for i in 1 2 3; do
+            git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0
+            sleep 5
+          done
+          echo "::error::Validated translation could not be saved; stop before publishing."
+          exit 1
+
+      - name: Build script from stored wording
         run: python scripts/generate_scripts.py
 
       - name: Hindi narration (Kokoro hm_omega)
@@ -117,12 +139,20 @@ jobs:
         run: python scripts/upload_instagram.py --check
 
       - name: Post to Instagram Reels (skips until DEENIFY_INSTAGRAM_TOKEN is set)
+        id: instagram_reels
         if: env.DEENIFY_PRIVACY == 'public'
         continue-on-error: true
         env:
           DEENIFY_INSTAGRAM_TOKEN: ${{ secrets.DEENIFY_INSTAGRAM_TOKEN }}
           DEENIFY_INSTAGRAM_USER_ID: ${{ vars.DEENIFY_INSTAGRAM_USER_ID }}
         run: python scripts/upload_instagram.py
+
+      - name: Report Instagram publishing failure
+        if: always() && steps.instagram_reels.outcome == 'failure'
+        run: |
+          echo "::warning title=Instagram publishing needs attention::YouTube was uploaded successfully, but Instagram rejected the Reel. Check Meta developer-account access and refresh the Instagram token after Meta restores access."
+          echo "### Instagram publishing needs attention" >> "$GITHUB_STEP_SUMMARY"
+          echo "YouTube upload succeeded. Meta rejected the Instagram Reel; see the Instagram step logs and restore Meta API access before the next scheduled attempt." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Save production record
         if: always() && github.event_name == 'workflow_dispatch' && inputs.upload == 'none'
