@@ -53,12 +53,14 @@ jobs:
       - run: python scripts/render_cinematic.py
       - name: Show the script that would be posted
         run: python -c "import json;d=json.load(open('output/daily_scripts.json'))[0];[print(k+':',d[k]) for k in ('content_id','translation_status','roman_hinglish_text','youtube_title')]"
-      - uses: actions/upload-artifact@v6
+      - name: Save optional build artifact
+        uses: actions/upload-artifact@v6
         if: always()
+        continue-on-error: true
         with:
           name: test-${{ strategy.job-index }}
           path: output/**
-          retention-days: 14
+          retention-days: 7
 
   surah:
     # Friday full-surah videos: 1 = Al-Fatiha (no extra Bismillah), 112 = short, 67 = ~20 min (speed check).
@@ -84,12 +86,14 @@ jobs:
       - run: python scripts/surah_script.py
       - run: python scripts/surah_audio.py
       - run: python scripts/surah_render.py
-      - uses: actions/upload-artifact@v6
+      - name: Save optional Surah test artifact
+        uses: actions/upload-artifact@v6
         if: always()
+        continue-on-error: true
         with:
           name: surah-test-${{ matrix.surah }}
           path: |
             output/final_videos/**
             output/daily_scripts.json
             output/timeline.json
-          retention-days: 14
+          retention-days: 7
