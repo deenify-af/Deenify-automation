@@ -1,7 +1,7 @@
 {
   "slug": "sunnah-shorts",
   "display_name": "Deenify Sunnah",
-  "status": "draft_schedule_method_configured",
+  "status": "workflow_configured_waiting_for_channel_secrets",
   "youtube_channel_id": "UCxJi4l16vmEpSBJmlfwLCTg",
   "posts_per_day": 5,
   "target_short_count": 10000,
@@ -22,8 +22,9 @@
     "practical lessons from the Seerah and authentic Sunnah"
   ],
   "language_style": "Hindi narration with Roman Hinglish captions",
-  "youtube_uploads_enabled": false,
-  "content_queue_ready": false,
+  "youtube_uploads_enabled": true,
+  "content_queue_ready": true,
   "youtube_oauth_secret_name": "SUNNAH_CHANNEL_YOUTUBE_TOKEN_JSON",
-  "prayer_time_source": "AlAdhan daily timings API for Mumbai, India; request method=1, school=1, timezone=Asia/Kolkata. Verify the mosque's published jamaat time before treating calculated times as congregation times."
+  "prayer_time_source": "AlAdhan daily timings API for Mumbai, India; request method=1, school=1, timezone=Asia/Kolkata. Verify the mosque's published jamaat time before treating calculated times as congregation times.",
+  "translation_secret_name": "GEMINI_API_KEY"
 }
