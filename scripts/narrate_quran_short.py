@@ -37,7 +37,7 @@ async def main_async():
     (OUT / "daily_scripts.json").write_text(json.dumps([item], ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     timeline = {
         "audio": str(audio),
-        "duration": round(seconds + 1.2, 3),
+        "duration": round(seconds, 3),
         "segments": [{"kind": "hadith", "start": 0.0, "end": round(seconds, 3), "roman": roman}],
     }
     (OUT / "timeline.json").write_text(json.dumps(timeline, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
