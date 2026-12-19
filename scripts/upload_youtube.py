@@ -13,7 +13,7 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from deenify_queue import POSTABLE_PUBLICLY, load_hadith, load_state, wording_for  # noqa: E402
+from deenify_queue import POSTABLE_PUBLICLY, load_hadith, load_state, split_episodes, wording_for  # noqa: E402
 import quran_queue  # noqa: E402
 
 from google.oauth2.credentials import Credentials  # noqa: E402
@@ -49,11 +49,17 @@ def source_matches_secondary(item):
         return False
     collection = item.get("collection")
     number = int(item.get("hadith_number", 0))
+    episode = int(item.get("episode", 0))
+    total = int(item.get("total_episodes", 0))
+    if episode < 1 or total < 1 or episode > total:
+        return False
     if collection == "bukhari":
         source = load_hadith().get(number)
-        return bool(source and item.get("source_text") == source["english"] and item.get("source") == source["source"])
-    if collection == "muslim":
-        if item.get("source") != f"https://sunnah.com/muslim:{number}" or not item.get("source_text"):
+        if not source or item.get("source") != source["source"]:
+            return False
+        full_text = source["english"]
+    elif collection == "muslim":
+        if item.get("source") != f"https://sunnah.com/muslim:{number}":
             return False
         commit = "df57907be35291c91ad6a6691180e22ca9920784"
         url = f"https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@{commit}/editions/ara-muslim/{number}.json"
@@ -64,9 +70,17 @@ def source_matches_secondary(item):
         except Exception:
             return False
         rows = data.get("hadiths") or []
-        return bool(rows and rows[0].get("text") == item.get("source_text"))
-    return False
-
+        if not rows or int(rows[0].get("hadithnumber", 0)) != number:
+            return False
+        full_text = str(rows[0].get("text") or "").strip()
+    else:
+        return False
+    parts = split_episodes(full_text)
+    return bool(
+        len(parts) == total
+        and item.get("source_text_full") == full_text
+        and item.get("source_text") == parts[episode - 1]
+    )
 
 def main():
     privacy = os.environ.get("DEENIFY_PRIVACY", "private").strip().lower()
@@ -109,12 +123,41 @@ def main():
     video_path = Path(item["final_video"])
     if not video_path.is_file():
         raise FileNotFoundError(f"Completed video not found: {video_path}")
+    if series in {"quran-ayah", "sunnah-hadith"}:
+        timeline_path = OUT / "timeline.json"
+        timeline = json.loads(timeline_path.read_text(encoding="utf-8"))
+        if float(timeline.get("duration", 0)) <= 0 or float(timeline["duration"]) > 179:
+            raise RuntimeError("Upload blocked: this channel item must fit within the 3-minute Shorts limit.")
 
     raw = os.environ.get("DEENIFY_YOUTUBE_TOKEN_JSON", "").strip()
     if not raw:
         raise RuntimeError("Missing GitHub secret DEENIFY_YOUTUBE_TOKEN_JSON.")
-    creds = Credentials.from_authorized_user_info(json.loads(raw), scopes=["https://www.googleapis.com/auth/youtube.upload"])
+    creds = Credentials.from_authorized_user_info(json.loads(raw), scopes=[
+        "https://www.googleapis.com/auth/youtube.upload",
+        "https://www.googleapis.com/auth/youtube.readonly",
+    ])
     youtube = build("youtube", "v3", credentials=creds)
+    if channel_short:
+        config_path = Path("channels") / item["channel_slug"] / "channel.json"
+        config = json.loads(config_path.read_text(encoding="utf-8"))
+        if not config.get("youtube_uploads_enabled"):
+            raise RuntimeError(f"Upload blocked: {item['channel_slug']} is not enabled in its channel config.")
+        expected_channel = str(config.get("youtube_channel_id", "")).strip()
+        if not expected_channel:
+            raise RuntimeError(f"Upload blocked: {config_path} has no expected YouTube channel ID.")
+        try:
+            owned = youtube.channels().list(part="id", mine=True).execute()
+        except Exception as exc:
+            raise RuntimeError(
+                "Cannot verify the destination YouTube account. Recreate this channel token with "
+                "both youtube.upload and youtube.readonly scopes."
+            ) from exc
+        owned_ids = {row.get("id") for row in owned.get("items", [])}
+        if expected_channel not in owned_ids:
+            raise RuntimeError(
+                f"Upload blocked: token belongs to YouTube channel(s) {sorted(owned_ids)}, "
+                f"but {item['channel_slug']} expects {expected_channel}."
+            )
     body = {
         "snippet": {
             "title": item["youtube_title"][:100],
@@ -170,8 +213,10 @@ def main():
         position = {
             "series": series, "channel_slug": item["channel_slug"], "sequence_index": item["sequence_index"],
             "next_index": item["next_index"], "collection": item["collection"],
-            "hadith_number": item["hadith_number"], "next_collection": next_source["collection"],
-            "next_hadith": next_source["number"], "source": item["source"], "publish_at": publish_at,
+            "hadith_number": item["hadith_number"], "episode": item["episode"],
+            "next_collection": next_source["collection"],
+            "next_hadith": next_source["number"], "next_episode": next_source["episode"],
+            "source": item["source"], "publish_at": publish_at,
         }
     else:
         position = {"series": "hadith", "hadith_number": item["hadith_number"], "episode": item["episode"],
