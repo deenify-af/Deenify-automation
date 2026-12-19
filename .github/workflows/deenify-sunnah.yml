@@ -1,0 +1,114 @@
+name: Deenify Sunnah Prayer Shorts
+
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: "none = build only; private/unlisted = test upload"
+        required: true
+        type: choice
+        options: ["none", "private", "unlisted"]
+        default: "none"
+  schedule:
+    # Build five Shorts just after midnight IST and schedule them for Mumbai prayer times.
+    - cron: "30 18 * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: deenify-sunnah-prayer
+  cancel-in-progress: false
+
+jobs:
+  build-and-schedule:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      DEENIFY_PRIVACY: ${{ github.event_name == 'schedule' && 'scheduled' || inputs.upload }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      DEENIFY_YOUTUBE_TOKEN_JSON: ${{ secrets.SUNNAH_CHANNEL_YOUTUBE_TOKEN_JSON }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Report missing secrets
+        if: env.GEMINI_API_KEY == '' || (github.event_name == 'schedule' && env.DEENIFY_YOUTUBE_TOKEN_JSON == '')
+        run: |
+          echo "### Deenify Sunnah is waiting for setup" >> "$GITHUB_STEP_SUMMARY"
+          if [ -z "$GEMINI_API_KEY" ]; then echo "Add the GitHub Actions secret GEMINI_API_KEY for the labeled machine translation." >> "$GITHUB_STEP_SUMMARY"; fi
+          if [ -z "$DEENIFY_YOUTUBE_TOKEN_JSON" ]; then echo "Add SUNNAH_CHANNEL_YOUTUBE_TOKEN_JSON after authorizing the Deenify Sunnah channel." >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - name: Set up Python
+        if: env.GEMINI_API_KEY != '' && (github.event_name == 'workflow_dispatch' || env.DEENIFY_YOUTUBE_TOKEN_JSON != '')
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install FFmpeg
+        if: env.GEMINI_API_KEY != '' && (github.event_name == 'workflow_dispatch' || env.DEENIFY_YOUTUBE_TOKEN_JSON != '')
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Install Python dependencies
+        if: env.GEMINI_API_KEY != '' && (github.event_name == 'workflow_dispatch' || env.DEENIFY_YOUTUBE_TOKEN_JSON != '')
+        run: pip install -r requirements.txt
+
+      - name: Cache Kokoro voice model
+        if: env.GEMINI_API_KEY != '' && (github.event_name == 'workflow_dispatch' || env.DEENIFY_YOUTUBE_TOKEN_JSON != '')
+        uses: actions/cache@v5
+        with:
+          path: models/kokoro
+          key: kokoro-v1.0-onnx
+
+      - name: Download free Kokoro voice model if needed
+        if: env.GEMINI_API_KEY != '' && (github.event_name == 'workflow_dispatch' || env.DEENIFY_YOUTUBE_TOKEN_JSON != '')
+        run: |
+          mkdir -p models/kokoro
+          if [ -s models/kokoro/kokoro-v1.0.onnx ] && [ -s models/kokoro/voices-v1.0.bin ]; then echo "Voice model cached"; exit 0; fi
+          curl -fL --retry 3 -o models/kokoro/kokoro-v1.0.onnx https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx
+          curl -fL --retry 3 -o models/kokoro/voices-v1.0.bin https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin
+
+      - name: Build one manual preview
+        if: github.event_name == 'workflow_dispatch' && env.GEMINI_API_KEY != ''
+        run: |
+          python scripts/prepare_channel.py --channel sunnah-shorts
+          python scripts/translate_channel.py
+          python scripts/narrate.py
+          python scripts/render_cinematic.py
+
+      - name: Upload manual private or unlisted test
+        if: github.event_name == 'workflow_dispatch' && env.DEENIFY_PRIVACY != 'none' && env.DEENIFY_YOUTUBE_TOKEN_JSON != '' && env.GEMINI_API_KEY != ''
+        run: python scripts/upload_youtube.py
+
+      - name: Build and schedule five daily prayer Shorts
+        if: github.event_name == 'schedule' && env.DEENIFY_YOUTUBE_TOKEN_JSON != '' && env.GEMINI_API_KEY != ''
+        run: |
+          set -e
+          for slot in 1 2 3 4 5; do
+            python scripts/prepare_channel.py --channel sunnah-shorts
+            python scripts/translate_channel.py
+            python scripts/narrate.py
+            python scripts/render_cinematic.py
+            python scripts/upload_youtube.py
+            python scripts/record_channel_upload.py
+            if ! git diff --quiet -- channels/sunnah-shorts/publish_state.json; then
+              git config user.name "deenify-bot"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git add channels/sunnah-shorts/publish_state.json
+              git commit -m "Record Deenify Sunnah scheduled upload"
+              git pull --rebase origin "${GITHUB_REF_NAME}"
+              git push origin "HEAD:${GITHUB_REF_NAME}"
+            fi
+          done
+
+      - name: Save manual build artifact
+        if: always() && github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v6
+        with:
+          name: deenify-sunnah-${{ github.run_number }}
+          path: output/**
+          if-no-files-found: warn
+          retention-days: 7
