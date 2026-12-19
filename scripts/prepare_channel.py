@@ -44,7 +44,7 @@ def load_channel_state(slug):
     if path.exists():
         return read_json(path)
     if slug == "sunnah-shorts":
-        return {"next_index": 0, "next_collection": "bukhari", "next_hadith": 43, "published": []}
+        return {"next_index": 0, "next_collection": "bukhari", "next_hadith": 43, "next_episode": 1, "published": []}
     return {"next_index": 0, "published": []}
 
 
@@ -140,43 +140,74 @@ def download_muslim(number):
 
 def next_sunnah_record(state):
     sys.path.insert(0, str(Path(__file__).parent))
-    from deenify_queue import load_hadith
+    from deenify_queue import load_hadith, split_episodes
     collection = state.get("next_collection", "bukhari")
     number = int(state.get("next_hadith", 43))
+    episode = int(state.get("next_episode", 1))
     if collection == "bukhari":
         hadith = load_hadith()
         while number <= max(hadith):
-            record = hadith.get(number)
-            number += 1
-            if record and record.get("english") and record.get("source"):
-                return ({
-                    "collection": "bukhari",
-                    "number": record["hadith_number"],
-                    "source_text": record["english"],
-                    "topic": record.get("topic") or "Sunnah reminder",
-                    "source": record["source"],
-                    "api_source": "repository workbook",
-                }, {"collection": "bukhari", "number": number})
-        collection, number = "muslim", 1
+            source_number = number
+            record = hadith.get(source_number)
+            if not record or not record.get("english") or not record.get("source"):
+                number += 1
+                episode = 1
+                continue
+            full_text = record["english"]
+            parts = split_episodes(full_text)
+            if episode > len(parts):
+                number += 1
+                episode = 1
+                continue
+            total = len(parts)
+            part = parts[episode - 1]
+            next_pointer = (
+                {"collection": "bukhari", "number": source_number, "episode": episode + 1}
+                if episode < total else
+                {"collection": "bukhari", "number": source_number + 1, "episode": 1}
+            )
+            return ({
+                "collection": "bukhari",
+                "number": record["hadith_number"],
+                "source_text": part,
+                "source_text_full": full_text,
+                "episode": episode,
+                "total_episodes": total,
+                "topic": record.get("topic") or "Sunnah reminder",
+                "source": record["source"],
+                "api_source": "repository workbook",
+            }, next_pointer)
+        collection, number, episode = "muslim", 1, 1
     while collection == "muslim":
         record = download_muslim(number)
         if record is None:
             raise RuntimeError(f"Hadith source ended at Sahih Muslim {number - 1}; refusing to repeat content.")
         number = record["number"]
-        text = record["text"]
-        next_pointer = {"collection": "muslim", "number": number + 1}
-        if text:
-            return ({
-                "collection": "muslim",
-                "number": number,
-                "source_text": text,
-                "topic": "Sunnah reminder",
-                "source": record["url"],
-                "api_source": f"Fawaz Ahmed Hadith API pinned at {HADITH_API_COMMIT}",
-            }, next_pointer)
-        number += 1
+        full_text = record["text"]
+        parts = split_episodes(full_text)
+        if not parts or episode > len(parts):
+            number += 1
+            episode = 1
+            continue
+        total = len(parts)
+        part = parts[episode - 1]
+        next_pointer = (
+            {"collection": "muslim", "number": number, "episode": episode + 1}
+            if episode < total else
+            {"collection": "muslim", "number": number + 1, "episode": 1}
+        )
+        return ({
+            "collection": "muslim",
+            "number": number,
+            "source_text": part,
+            "source_text_full": full_text,
+            "episode": episode,
+            "total_episodes": total,
+            "topic": "Sunnah reminder",
+            "source": record["url"],
+            "api_source": f"Fawaz Ahmed Hadith API pinned at {HADITH_API_COMMIT}",
+        }, next_pointer)
     raise RuntimeError("No unused Sahih hadith source was found.")
-
 
 def prayer_publish_at(prayer):
     today = datetime.now(IST).date()
@@ -237,10 +268,13 @@ def main():
             "render_seed": index + 1,
             "collection": record["collection"],
             "hadith_number": record["number"],
+            "episode": record["episode"],
+            "total_episodes": record["total_episodes"],
             "source_text": record["source_text"],
+            "source_text_full": record["source_text_full"],
             "source_api": record["api_source"],
             "topic": row.get("topic", record["topic"]),
-            "reference": f"Sahih al-{record['collection'].title()} · Hadith {record['number']}",
+            "reference": f"Sahih al-{record['collection'].title()} · Hadith {record['number']}" + (f" · Part {record['episode']}/{record['total_episodes']}" if record["total_episodes"] > 1 else ""),
             "source": record["source"],
             "translation_status": "PENDING_AI_TRANSLATION",
             "screen_note": "",
@@ -251,7 +285,7 @@ def main():
             "episode_label": prayer,
             "next_label": "",
             "card_title": f"{prayer.upper()} SUNNAH",
-            "card_subtitle": f"{record['collection'].title()} · {record['number']}",
+            "card_subtitle": f"{record['collection'].title()} · {record['number']}" + (f" · Part {record['episode']}/{record['total_episodes']}" if record["total_episodes"] > 1 else ""),
             "youtube_title": f"{prayer} Sunnah | {record['collection'].title()} Hadith {record['number']} #Shorts",
             "youtube_description": "",
             "youtube_tags": ["Sunnah", "Hadith", "Islamic Reminder", "Deenify Sunnah", "Shorts"],
