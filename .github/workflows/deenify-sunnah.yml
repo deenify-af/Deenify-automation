@@ -40,7 +40,7 @@ jobs:
           if [ -z "$DEENIFY_YOUTUBE_TOKEN_JSON" ]; then echo "Add SUNNAH_CHANNEL_YOUTUBE_TOKEN_JSON after authorizing the Deenify Sunnah channel." >> "$GITHUB_STEP_SUMMARY"; fi
 
       - name: Set up Python
-        if: env.GEMINI_API_KEY != '' && (github.event_name == 'workflow_dispatch' || env.DEENIFY_YOUTUBE_TOKEN_JSON != '')
+        if: github.event_name == 'workflow_dispatch' || (env.GEMINI_API_KEY != '' && env.DEENIFY_YOUTUBE_TOKEN_JSON != '')
         uses: actions/setup-python@v6
         with:
           python-version: "3.11"
@@ -53,8 +53,30 @@ jobs:
           sudo apt-get install -y ffmpeg
 
       - name: Install Python dependencies
-        if: env.GEMINI_API_KEY != '' && (github.event_name == 'workflow_dispatch' || env.DEENIFY_YOUTUBE_TOKEN_JSON != '')
+        if: github.event_name == 'workflow_dispatch' || (env.GEMINI_API_KEY != '' && env.DEENIFY_YOUTUBE_TOKEN_JSON != '')
         run: pip install -r requirements.txt
+
+      - name: Validate Sunnah source and Mumbai timing without credentials
+        if: github.event_name == 'workflow_dispatch' && env.GEMINI_API_KEY == ''
+        run: |
+          python -m py_compile scripts/prepare_channel.py scripts/translate_channel.py scripts/narrate.py scripts/render_cinematic.py scripts/upload_youtube.py scripts/record_channel_upload.py
+          python scripts/prepare_channel.py --channel sunnah-shorts
+          python - <<'PY'
+          import json
+          import sys
+          from datetime import datetime
+          from pathlib import Path
+          from zoneinfo import ZoneInfo
+          sys.path.insert(0, "scripts")
+          from upload_youtube import source_matches_secondary
+          item = json.loads(Path("output/daily_scripts.json").read_text(encoding="utf-8"))[0]
+          if not source_matches_secondary(item):
+              raise SystemExit("Sunnah source or episode text failed verification.")
+          publish_at = datetime.fromisoformat(item["publish_at"])
+          if publish_at <= datetime.now(ZoneInfo("Asia/Kolkata")):
+              raise SystemExit("Mumbai prayer-time calculation did not produce a future publish time.")
+          print(f"Verified {item['reference']}; {item['slot']} in Mumbai at {publish_at.isoformat()}.")
+          PY
 
       - name: Cache Kokoro voice model
         if: env.GEMINI_API_KEY != '' && (github.event_name == 'workflow_dispatch' || env.DEENIFY_YOUTUBE_TOKEN_JSON != '')
