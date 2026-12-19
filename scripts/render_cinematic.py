@@ -230,7 +230,7 @@ class CaptionPainter:
 def main():
     item = json.loads((OUT / "daily_scripts.json").read_text(encoding="utf-8"))[0]
     tl = json.loads((OUT / "timeline.json").read_text(encoding="utf-8"))
-    number = int(item["hadith_number"])
+    number = int(item.get("render_seed", item.get("hadith_number", item.get("ayah", 1))))
     theme = THEMES[number % len(THEMES)]
     rnd = random.Random(number)
 
@@ -304,8 +304,8 @@ def main():
         d = ImageDraw.Draw(frame)
 
         # brand header
-        d.text((W // 2, 120), "DEENIFY", font=f_brand, fill=GOLD, anchor="mm")
-        d.text((W // 2, 178), "EVERY HADITH. A TIMELESS REMINDER.", font=f_tag, fill=IVORY, anchor="mm")
+        d.text((W // 2, 120), item.get("channel_name", "DEENIFY").upper(), font=f_brand, fill=GOLD, anchor="mm")
+        d.text((W // 2, 178), item.get("channel_tagline", "EVERY HADITH. A TIMELESS REMINDER."), font=f_tag, fill=IVORY, anchor="mm")
         if item.get("episode_label"):
             bw = d.textlength(item["episode_label"].upper(), font=f_badge) + 70
             d.rounded_rectangle((W / 2 - bw / 2, 230, W / 2 + bw / 2, 296), radius=33, fill=GOLD)
@@ -318,8 +318,8 @@ def main():
             td = ImageDraw.Draw(title)
             s = 0.92 + 0.08 * ease(t / 0.8)
             ft = font("Cinzel-VF.ttf", int(120 * s), 700)
-            td.text((W // 2, 120), f"HADITH {number}", font=ft, fill=GOLD, anchor="mm", stroke_width=3, stroke_fill=MIDNIGHT)
-            td.text((W // 2, 245), "Sahih al-Bukhari", font=f_sub, fill=IVORY, anchor="mm")
+            td.text((W // 2, 120), item.get("card_title", f"HADITH {number}"), font=ft, fill=GOLD, anchor="mm", stroke_width=3, stroke_fill=MIDNIGHT)
+            td.text((W // 2, 245), item.get("card_subtitle", "Sahih al-Bukhari"), font=f_sub, fill=IVORY, anchor="mm")
             if topic:
                 td.text((W // 2, 315), topic[:38], font=f_sub, fill=IVORY, anchor="mm")
             title.putalpha(title.getchannel("A").point(lambda v: int(v * k * ease(t / 0.4))))
