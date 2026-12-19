@@ -9,10 +9,11 @@ output/upload_result.json for record_upload.py.
 import json
 import os
 import sys
+import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from deenify_queue import POSTABLE_PUBLICLY, load_state, wording_for  # noqa: E402
+from deenify_queue import POSTABLE_PUBLICLY, load_hadith, load_state, wording_for  # noqa: E402
 import quran_queue  # noqa: E402
 
 from google.oauth2.credentials import Credentials  # noqa: E402
@@ -20,6 +21,51 @@ from googleapiclient.discovery import build  # noqa: E402
 from googleapiclient.http import MediaFileUpload  # noqa: E402
 
 OUT = Path("output")
+
+
+def channel_state(slug):
+    path = Path("channels") / slug / "publish_state.json"
+    if path.exists():
+        return json.loads(path.read_text(encoding="utf-8"))
+    if slug == "sunnah-shorts":
+        return {"next_index": 0, "next_collection": "bukhari", "next_hadith": 43, "published": []}
+    return {"next_index": 0, "published": []}
+
+
+def source_matches_secondary(item):
+    series = item.get("series")
+    if series == "quran-ayah":
+        surah = quran_queue.load_surah(int(item["surah"]))
+        if not surah:
+            return False
+        ayah = next((x for x in surah["ayat"] if int(x["ayah"]) == int(item["ayah"])), None)
+        return bool(ayah and
+                    item.get("source_text_arabic") == ayah["arabic"] and
+                    item.get("hindi_devanagari") == ayah["urdu"] and
+                    item.get("roman_hinglish_text") == ayah["roman_urdu"] and
+                    item.get("source") == f"https://quran.com/{item['surah']}/{item['ayah']}")
+
+    if series != "sunnah-hadith":
+        return False
+    collection = item.get("collection")
+    number = int(item.get("hadith_number", 0))
+    if collection == "bukhari":
+        source = load_hadith().get(number)
+        return bool(source and item.get("source_text") == source["english"] and item.get("source") == source["source"])
+    if collection == "muslim":
+        if item.get("source") != f"https://sunnah.com/muslim:{number}" or not item.get("source_text"):
+            return False
+        commit = "df57907be35291c91ad6a6691180e22ca9920784"
+        url = f"https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@{commit}/editions/ara-muslim/{number}.json"
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "DEENIFY source verifier"})
+            with urllib.request.urlopen(req, timeout=45) as response:
+                data = json.loads(response.read().decode("utf-8"))
+        except Exception:
+            return False
+        rows = data.get("hadiths") or []
+        return bool(rows and rows[0].get("text") == item.get("source_text"))
+    return False
 
 
 def main():
@@ -33,14 +79,24 @@ def main():
     cid = item["content_id"]
 
     status = item.get("translation_status")
-    surah = item.get("series") == "quran-surah"
+    series = item.get("series")
+    surah = series == "quran-surah"
+    channel_short = series in {"quran-ayah", "sunnah-hadith"}
+    if privacy == "scheduled" and series not in {"quran-surah", "sunnah-hadith"}:
+        raise RuntimeError("Scheduled uploads are only used for the Sunnah prayer-time and full-surah videos.")
     if surah:
         if status != quran_queue.TRANSLATION_STATUS or not quran_queue.matches_repository(item):
             raise RuntimeError(f"Upload blocked: {cid} Arabic/translation does not match data/quran ({status!r}).")
         published = quran_queue.load_state()["published"]
+    elif channel_short:
+        if not source_matches_secondary(item):
+            raise RuntimeError(f"Upload blocked: {cid} source text no longer matches its cited repository.")
+        if series == "quran-ayah" and status != quran_queue.TRANSLATION_STATUS:
+            raise RuntimeError(f"Upload blocked: {cid} has an unexpected Quran translation status ({status!r}).")
+        if series == "sunnah-hadith" and status != "AI_TRANSLATION_GEMINI_NOT_SCHOLAR_VERIFIED":
+            raise RuntimeError(f"Upload blocked: {cid} translation is not labeled as AI/non-scholar-verified.")
+        published = channel_state(item["channel_slug"]).get("published", [])
     else:
-        if privacy == "scheduled":
-            raise RuntimeError("Scheduled uploads are only used for the full-surah videos.")
         stored = wording_for(cid)
         if status not in POSTABLE_PUBLICLY or stored is None or stored[2] != status \
                 or stored[0] != item["hindi_devanagari"]:
@@ -102,9 +158,24 @@ def main():
             print("Custom thumbnail set.")
         except Exception as exc:   # needs a verified channel; the video itself is fine without it
             print(f"::warning title=Thumbnail not set::{exc}")
-    position = ({"series": "quran-surah", "surah": item["surah"], "publish_at": publish_at} if surah else
-                {"series": "hadith", "hadith_number": item["hadith_number"], "episode": item["episode"],
-                 "total_episodes": item["total_episodes"]})
+    if surah:
+        position = {"series": "quran-surah", "surah": item["surah"], "publish_at": publish_at}
+    elif channel_short and series == "quran-ayah":
+        position = {
+            "series": series, "channel_slug": item["channel_slug"], "sequence_index": item["sequence_index"],
+            "next_index": item["next_index"], "surah": item["surah"], "ayah": item["ayah"],
+        }
+    elif channel_short and series == "sunnah-hadith":
+        next_source = item["next_source"]
+        position = {
+            "series": series, "channel_slug": item["channel_slug"], "sequence_index": item["sequence_index"],
+            "next_index": item["next_index"], "collection": item["collection"],
+            "hadith_number": item["hadith_number"], "next_collection": next_source["collection"],
+            "next_hadith": next_source["number"], "source": item["source"], "publish_at": publish_at,
+        }
+    else:
+        position = {"series": "hadith", "hadith_number": item["hadith_number"], "episode": item["episode"],
+                    "total_episodes": item["total_episodes"]}
     (OUT / "upload_result.json").write_text(json.dumps({
         "content_id": cid, **position, "video_id": video_id, "url": url,
         "privacy": got_privacy, "held_for_review": held, "translation_status": status, "slot": item.get("slot"),
