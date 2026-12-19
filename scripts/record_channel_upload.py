@@ -21,7 +21,7 @@ def main():
     if state_path.exists():
         state = json.loads(state_path.read_text(encoding="utf-8"))
     elif slug == "sunnah-shorts":
-        state = {"next_index": 0, "next_collection": "bukhari", "next_hadith": 43, "published": []}
+        state = {"next_index": 0, "next_collection": "bukhari", "next_hadith": 43, "next_episode": 1, "published": []}
     else:
         state = {"next_index": 0, "published": []}
     published = state.setdefault("published", [])
@@ -46,6 +46,7 @@ def main():
     if slug == "sunnah-shorts":
         state["next_collection"] = result["next_collection"]
         state["next_hadith"] = int(result["next_hadith"])
+        state["next_episode"] = int(result["next_episode"])
     state_path.parent.mkdir(parents=True, exist_ok=True)
     state_path.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"Recorded {result['content_id']}. Next queue index: {state['next_index']}.")
