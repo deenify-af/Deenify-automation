@@ -53,6 +53,8 @@ def translate(key, item):
     roman = str(payload.get("roman_hinglish_text", "")).strip()
     if not hindi or not roman:
         raise RuntimeError("Gemini returned an empty Hindi or Roman Hinglish translation.")
+    if len(hindi.split()) > 110:
+        raise RuntimeError("Gemini translation is too long for a Short; refusing to render it.")
     return hindi, roman
 
 

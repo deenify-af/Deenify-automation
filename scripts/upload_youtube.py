@@ -13,7 +13,7 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from deenify_queue import POSTABLE_PUBLICLY, load_hadith, load_state, split_episodes, wording_for  # noqa: E402
+from deenify_queue import POSTABLE_PUBLICLY, load_hadith, load_state, split_sunnah_episodes, wording_for  # noqa: E402
 import quran_queue  # noqa: E402
 
 from google.oauth2.credentials import Credentials  # noqa: E402
@@ -75,7 +75,7 @@ def source_matches_secondary(item):
         full_text = str(rows[0].get("text") or "").strip()
     else:
         return False
-    parts = split_episodes(full_text)
+    parts = split_sunnah_episodes(full_text)
     return bool(
         len(parts) == total
         and item.get("source_text_full") == full_text

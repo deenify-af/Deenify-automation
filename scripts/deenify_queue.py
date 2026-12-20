@@ -22,6 +22,8 @@ TRANSLATIONS = Path("data/translations")
 
 EPISODE_MAX_WORDS = 85        # one episode must fit comfortably in one Short
 EPISODE_PREFERRED_MIN = 45    # prefer ending an episode at a full stop after this many words
+SUNNAH_EPISODE_MAX_WORDS = 32 # shorter source chunks leave room for an accurate Hindi translation
+SUNNAH_EPISODE_PREFERRED_MIN = 18
 
 # Owner-approved wording (used whenever present for an episode).
 PUBLIC_STATUSES = {
@@ -66,6 +68,15 @@ def split_episodes(text, max_words=EPISODE_MAX_WORDS, preferred_min=EPISODE_PREF
     if " ".join(chunks) != " ".join(text.split()):
         raise AssertionError("Episode split changed the original Hadith text.")
     return chunks
+
+
+def split_sunnah_episodes(text):
+    """Keep Sunnah source-backed narrations short enough to render as Shorts."""
+    return split_episodes(
+        text,
+        max_words=SUNNAH_EPISODE_MAX_WORDS,
+        preferred_min=SUNNAH_EPISODE_PREFERRED_MIN,
+    )
 
 
 def load_hadith():

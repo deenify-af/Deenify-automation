@@ -140,7 +140,7 @@ def download_muslim(number):
 
 def next_sunnah_record(state):
     sys.path.insert(0, str(Path(__file__).parent))
-    from deenify_queue import load_hadith, split_episodes
+    from deenify_queue import load_hadith, split_sunnah_episodes
     collection = state.get("next_collection", "bukhari")
     number = int(state.get("next_hadith", 43))
     episode = int(state.get("next_episode", 1))
@@ -154,7 +154,7 @@ def next_sunnah_record(state):
                 episode = 1
                 continue
             full_text = record["english"]
-            parts = split_episodes(full_text)
+            parts = split_sunnah_episodes(full_text)
             if episode > len(parts):
                 number += 1
                 episode = 1
@@ -184,7 +184,7 @@ def next_sunnah_record(state):
             raise RuntimeError(f"Hadith source ended at Sahih Muslim {number - 1}; refusing to repeat content.")
         number = record["number"]
         full_text = record["text"]
-        parts = split_episodes(full_text)
+        parts = split_sunnah_episodes(full_text)
         if not parts or episode > len(parts):
             number += 1
             episode = 1

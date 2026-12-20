@@ -90,6 +90,8 @@ def main():
         w.setframerate(rate)
         w.writeframes(audio.tobytes())
     duration = len(audio) / rate
+    if duration > 179:
+        raise RuntimeError(f"Narration is {duration:.1f}s; refusing to render beyond the 179s Shorts limit.")
     (OUT / "timeline.json").write_text(json.dumps({"audio": str(wav), "duration": round(duration, 3),
                                                    "segments": timeline}, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"Narration {duration:.1f}s, {len(timeline)} spoken parts.")

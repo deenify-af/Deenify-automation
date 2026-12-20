@@ -1,7 +1,7 @@
 {
   "slug": "sunnah-shorts",
   "display_name": "Deenify Sunnah",
-  "status": "workflow_configured_waiting_for_channel_secrets",
+  "status": "ready_for_scheduled_uploads",
   "youtube_channel_id": "UCxJi4l16vmEpSBJmlfwLCTg",
   "posts_per_day": 5,
   "target_short_count": 10000,
