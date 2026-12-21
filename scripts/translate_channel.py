@@ -4,11 +4,48 @@ import os
 import re
 import urllib.error
 import urllib.request
+import time
 from pathlib import Path
 
 OUT = Path("output")
 MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 API = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent"
+
+RETRYABLE_HTTP_CODES = {408, 429, 500, 502, 503, 504}
+MAX_GEMINI_ATTEMPTS = 5
+
+
+def request_json(body, key):
+    for attempt in range(1, MAX_GEMINI_ATTEMPTS + 1):
+        req = urllib.request.Request(
+            API,
+            data=body,
+            method="POST",
+            headers={"Content-Type": "application/json", "x-goog-api-key": key},
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=90) as response:
+                return json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as error:
+            detail = error.read().decode("utf-8", errors="replace").replace(key, "[REDACTED]")
+            if error.code not in RETRYABLE_HTTP_CODES or attempt == MAX_GEMINI_ATTEMPTS:
+                raise RuntimeError(f"Gemini API returned HTTP {error.code}: {detail[:500]}") from None
+            retry_after = (error.headers or {}).get("Retry-After", "")
+            try:
+                delay = min(60, max(1, int(float(retry_after))))
+            except (TypeError, ValueError):
+                delay = min(30, 2 ** attempt)
+            print(f"Gemini temporarily returned HTTP {error.code}; retrying in {delay}s ({attempt + 1}/{MAX_GEMINI_ATTEMPTS}).")
+            time.sleep(delay)
+        except urllib.error.URLError as error:
+            if attempt == MAX_GEMINI_ATTEMPTS:
+                raise RuntimeError(f"Could not reach the Gemini API after {attempt} attempts: {error.reason}") from None
+            delay = min(30, 2 ** attempt)
+            print(f"Gemini connection failed; retrying in {delay}s ({attempt + 1}/{MAX_GEMINI_ATTEMPTS}).")
+            time.sleep(delay)
+    raise RuntimeError("Gemini request failed after retries.")
+
+
 
 
 def translate(key, item):
@@ -26,18 +63,7 @@ def translate(key, item):
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {"temperature": 0.1, "responseMimeType": "application/json"},
     }).encode("utf-8")
-    req = urllib.request.Request(
-        API,
-        data=body,
-        method="POST",
-        headers={"Content-Type": "application/json", "x-goog-api-key": key},
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=90) as response:
-            result = json.loads(response.read().decode("utf-8"))
-    except urllib.error.HTTPError as error:
-        detail = error.read().decode("utf-8", errors="replace").replace(key, "[REDACTED]")
-        raise RuntimeError(f"Gemini API returned HTTP {error.code}: {detail[:500]}") from None
+    result = request_json(body, key)
     candidates = result.get("candidates") or []
     if not candidates:
         raise RuntimeError("Gemini returned no translation candidate.")
