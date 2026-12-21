@@ -132,10 +132,11 @@ def main():
     raw = os.environ.get("DEENIFY_YOUTUBE_TOKEN_JSON", "").strip()
     if not raw:
         raise RuntimeError("Missing GitHub secret DEENIFY_YOUTUBE_TOKEN_JSON.")
-    creds = Credentials.from_authorized_user_info(json.loads(raw), scopes=[
-        "https://www.googleapis.com/auth/youtube.upload",
-        "https://www.googleapis.com/auth/youtube.readonly",
-    ])
+    required_scopes = ["https://www.googleapis.com/auth/youtube.upload"]
+    # Only channel-specific Shorts call channels.list to verify their destination.
+    if channel_short:
+        required_scopes.append("https://www.googleapis.com/auth/youtube.readonly")
+    creds = Credentials.from_authorized_user_info(json.loads(raw), scopes=required_scopes)
     youtube = build("youtube", "v3", credentials=creds)
     if channel_short:
         config_path = Path("channels") / item["channel_slug"] / "channel.json"
