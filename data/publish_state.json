@@ -1,6 +1,6 @@
 {
   "next_hadith": 50,
-  "next_episode": 1,
+  "next_episode": 2,
   "note": "Strict order. Moves forward only after YouTube confirms a scheduled public upload (scripts/record_upload.py). Restarted at Hadith 1 on 13 Nov 2026 with the cinematic style; earlier uploads were deleted by the owner.",
   "published": [
     {
@@ -802,6 +802,14 @@
       "privacy": "public",
       "translation_status": "AI_TRANSLATION_CLAUDE_NOT_SCHOLAR_VERIFIED",
       "at": "2026-12-22T21:03:46+00:00"
+    },
+    {
+      "content_id": "bukhari-50-ep1of4",
+      "url": "https://www.youtube.com/watch?v=dJ3HpPh8y9A",
+      "slot": "00:00",
+      "privacy": "public",
+      "translation_status": "AI_TRANSLATION_CLAUDE_NOT_SCHOLAR_VERIFIED",
+      "at": "2026-12-22T23:27:56+00:00"
     }
   ],
   "passed_over_no_text": [],
